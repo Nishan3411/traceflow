@@ -51,6 +51,19 @@ func TestStaggeredOverlap(t *testing.T) {
 	check(t, tr, map[int]want{1: {0, 40}, 2: {50, 0}, 3: {60, 60}})
 }
 
+// Measured on the demo shop: a 7.5 s payment call seemed to end up to 21.5 us
+// after the next step had started, because of clock drift inside one process.
+// The whole call was then charged to the parent, and root-cause ranking blamed
+// the wrong service.
+func TestClockDriftBetweenSiblings(t *testing.T) {
+	const ms = 1_000_000
+	tr := Build([]*model.Span{sp(1, 0, 0, 7700*ms), sp(2, 1, 0, 7500*ms+21_500), sp(3, 1, 7500*ms, 7700*ms)})
+	check(t, tr, map[int]want{1: {0, 0}, 2: {7500*ms + 21_500, 7500 * ms}, 3: {200 * ms, 200 * ms}})
+	// A real overlap of 1% is still seen as parallel work.
+	tr = Build([]*model.Span{sp(1, 0, 0, 7700*ms), sp(2, 1, 0, 7575*ms), sp(3, 1, 7500*ms, 7700*ms)})
+	check(t, tr, map[int]want{1: {0, 7500 * ms}, 2: {7575 * ms, 0}, 3: {200 * ms, 200 * ms}})
+}
+
 func TestNestedPath(t *testing.T) {
 	tr := Build([]*model.Span{sp(1, 0, 0, 100), sp(2, 1, 5, 95), sp(3, 2, 20, 80), sp(4, 3, 30, 70), sp(5, 1, 6, 10)})
 	check(t, tr, map[int]want{1: {10, 10}, 2: {30, 30}, 3: {20, 20}, 4: {40, 40}, 5: {4, 0}})

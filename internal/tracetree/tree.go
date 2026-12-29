@@ -176,6 +176,17 @@ func selfTime(n *Node) int64 {
 	return self
 }
 
+// clockSlack is how far a child may seem to run into the sibling that followed
+// it and still count as finished first. SDKs take the start of a span from the
+// wall clock and its length from the monotonic clock. The two drift apart while
+// the operating system disciplines the wall clock, by up to 500 parts per
+// million, so a 7.5 s call can seem to end microseconds after the next one
+// began. Without slack all 7.5 s would be charged to the parent.
+func clockSlack(c *Node) int64 {
+	d := c.End - c.Start
+	return min(d/10, 100_000+d/1000)
+}
+
 // CriticalPath walks backwards from the end of the root. At each instant the
 // span being waited on is the child that finished last before that instant; the
 // time between that child's end and the instant belongs to the parent itself.
@@ -183,6 +194,8 @@ func selfTime(n *Node) int64 {
 // A child that ends after its parent is clipped to it, which absorbs the
 // microseconds by which two processes disagree. Message consumers are the
 // exception: they are detached by design and never hold up the producer.
+//
+// Consecutive children need the same care, see clockSlack.
 //
 // The segments partition the root exactly: they never overlap, leave no gap,
 // and their lengths sum to the root duration. Root-cause ranking relies on it.
@@ -220,7 +233,7 @@ func CriticalPath(root *Node) []Segment {
 		}
 		end := c.End
 		if end > f.hi {
-			if !f.tail {
+			if !f.tail && end-f.hi > clockSlack(c) {
 				// Still running when a later sibling started, so the parent
 				// was not waiting for it: they ran in parallel.
 				continue
