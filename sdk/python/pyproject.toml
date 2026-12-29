@@ -1,0 +1,21 @@
+[build-system]
+requires = ["setuptools>=80"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "traceflow-sdk"
+version = "0.1.0"
+description = "One-line OpenTelemetry setup for Python services"
+requires-python = ">=3.10"
+license = "MIT"
+dependencies = [
+  "opentelemetry-sdk>=1.46,<2",
+  "opentelemetry-exporter-otlp-proto-http>=1.46,<2",
+  "psutil>=6",
+]
+
+[tool.setuptools]
+packages = ["traceflow"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

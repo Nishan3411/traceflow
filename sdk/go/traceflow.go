@@ -68,8 +68,12 @@ func WithIntervals(flush, metrics time.Duration) Option {
 	return func(o *options) { o.flush, o.metrics = flush, metrics }
 }
 
+// stopTimeout limits the final flush when the caller sets no deadline.
+const stopTimeout = 5 * time.Second
+
 // Start configures the global OpenTelemetry providers. The returned function
-// flushes what is buffered; call it before the process exits. An unreachable
+// flushes what is buffered; call it before the process exits. It gives up after
+// five seconds, or at the deadline of its context. An unreachable
 // server never blocks or fails the application: exports retry in the background
 // and are eventually dropped.
 func Start(ctx context.Context, service string, opts ...Option) (stop func(context.Context) error, err error) {
@@ -123,7 +127,17 @@ func Start(ctx context.Context, service string, opts ...Option) (stop func(conte
 		return nil, err
 	}
 	return func(ctx context.Context) error {
-		return errors.Join(tp.Shutdown(ctx), mp.Shutdown(ctx), lp.Shutdown(ctx))
+		if _, ok := ctx.Deadline(); !ok {
+			var cancel context.CancelFunc
+			ctx, cancel = context.WithTimeout(ctx, stopTimeout)
+			defer cancel()
+		}
+		// In parallel, so that one slow flush does not use up the time of all.
+		errs := make(chan error, 3)
+		for _, f := range []func(context.Context) error{tp.Shutdown, mp.Shutdown, lp.Shutdown} {
+			go func() { errs <- f(ctx) }()
+		}
+		return errors.Join(<-errs, <-errs, <-errs)
 	}, nil
 }
 
