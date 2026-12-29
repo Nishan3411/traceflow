@@ -131,6 +131,12 @@ func Open(opt Options) (*Store, error) {
 
 // OpenDB opens a SQLite file in WAL mode. It is shared with the control store.
 func OpenDB(path string, pragmas ...string) (*sql.DB, error) {
+	// Telemetry can hold sensitive text, so the file is readable by its owner only.
+	f, err := os.OpenFile(path, os.O_CREATE|os.O_RDWR, 0o600)
+	if err != nil {
+		return nil, err
+	}
+	f.Close()
 	q := url.Values{"_txlock": {"immediate"}}
 	for _, p := range append([]string{"busy_timeout(10000)", "journal_mode(WAL)", "foreign_keys(1)"}, pragmas...) {
 		q.Add("_pragma", p)
