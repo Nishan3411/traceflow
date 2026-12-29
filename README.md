@@ -189,7 +189,7 @@ The exporters outran the server here, and the 429 answers are the back-pressure 
 | TraceFlow | 786 of 802 (98.0%) | 0.02 |
 | Mean plus 3 standard deviations, same agreement rule | 688 of 802 (85.8%) | 0.87 |
 
-Median delay to detection was 50 s with 10 s buckets. The simulation is mine, so read this as a comparison of methods and not as a promise about real traffic.
+Median delay to detection was 50 s with 10 s buckets, against 30 s for the simpler method, which also found slightly more traffic drops (220 of 220 against 218). The simulation is mine, so read this as a comparison of methods and not as a promise about real traffic.
 
 ## Limitations
 
