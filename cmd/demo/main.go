@@ -114,11 +114,11 @@ func run(ctx context.Context, port int, normal, incident, after time.Duration, v
 		return err
 	}
 	say("INCIDENT: card authorisation in the payment service now takes about 7.4 s")
-	a, err := waitAlert(ctx, s, "gateway", 2*time.Minute)
+	a, err := waitAlert(ctx, s, "gateway", "POST /checkout", 2*time.Minute)
 	if err != nil {
 		return err
 	}
-	say("detected and fired %s after onset", time.Unix(0, a.FiredNS).Sub(onset).Round(100*time.Millisecond))
+	say("checkout latency alert fired %s after onset", time.Unix(0, a.FiredNS).Sub(onset).Round(100*time.Millisecond))
 	if left := incident - time.Since(onset); left > 0 {
 		if err := sleep(ctx, left); err != nil {
 			return err
@@ -149,14 +149,16 @@ func run(ctx context.Context, port int, normal, incident, after time.Duration, v
 	return nil
 }
 
-func waitAlert(ctx context.Context, s *demo.Stack, service string, limit time.Duration) (*control.Alert, error) {
+// waitAlert waits for the endpoint that customers are stuck on. Others may fire
+// as well: on a busy machine a 9 ms page can really become twice as slow.
+func waitAlert(ctx context.Context, s *demo.Stack, service, op string, limit time.Duration) (*control.Alert, error) {
 	for end := time.Now().Add(limit); time.Now().Before(end); {
 		var r struct{ Alerts []*control.Alert }
 		if err := s.API("GET", "alerts?state=firing", nil, &r); err != nil {
 			return nil, err
 		}
 		for _, a := range r.Alerts {
-			if a.Service == service && a.RootCause != nil {
+			if a.Service == service && a.Op == op && a.Metric == "latency" && a.RootCause != nil {
 				return a, nil
 			}
 		}

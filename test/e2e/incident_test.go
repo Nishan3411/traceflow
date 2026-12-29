@@ -65,7 +65,7 @@ func TestPaymentIncident(t *testing.T) {
 	var a *control.Alert
 	eventually(t, 25*time.Second, "a latency alert on the gateway", func() bool {
 		for _, x := range alerts("firing") {
-			if x.Service == "gateway" && x.Metric == "latency" && x.RootCause != nil {
+			if x.Service == "gateway" && x.Op == "POST /checkout" && x.Metric == "latency" && x.RootCause != nil {
 				a = x
 				return true
 			}
@@ -73,7 +73,7 @@ func TestPaymentIncident(t *testing.T) {
 		return false
 	})
 	t.Logf("fired %.1f s after onset: %s", time.Unix(0, a.FiredNS).Sub(onset).Seconds(), a.Summary)
-	if a.Op != "POST /checkout" || a.Severity != "critical" {
+	if a.Severity != "critical" {
 		t.Errorf("alert = %s %s %s", a.Service, a.Op, a.Severity)
 	}
 
