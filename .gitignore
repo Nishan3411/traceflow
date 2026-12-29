@@ -1,0 +1,15 @@
+/bin/
+/data/
+*.db
+*.db-wal
+*.db-shm
+node_modules/
+.next/
+/web/out/
+/web/tsconfig.tsbuildinfo
+.venv/
+__pycache__/
+*.egg-info/
+.pytest_cache/
+.env
+.DS_Store
