@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"net/http/cookiejar"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -208,9 +209,32 @@ func TestAccessControl(t *testing.T) {
 	want("invalid rule", do(s.Client, "POST", "/api/v1/rules", `{"name":"x","kind":"nonsense"}`, nil), 400)
 	want("path traversal", do(s.Client, "GET", "/..%2f..%2fcontrol.db", "", nil), 404)
 
+	// A deleted user must lose access at once, including a session in use.
+	guest := `{"user":"guest","password":"a long guest password","role":"viewer"}`
+	want("create user", do(s.Client, "POST", "/api/v1/users", strings.Replace(guest, `"user"`, `"name"`, 1), nil), 200)
+	type user struct {
+		ID   int64
+		Name string
+	}
+	ids := map[string]int64{}
+	for _, u := range get[struct{ Users []user }](t, s, "users").Users {
+		ids[u.Name] = u.ID
+	}
+	jar, _ := cookiejar.New(nil)
+	viewer := &http.Client{Jar: jar}
+	want("viewer signs in", do(viewer, "POST", "/api/v1/login", guest, nil), 200)
+	want("viewer reads", do(viewer, "GET", "/api/v1/services", "", nil), 200)
+	want("viewer cannot delete users", do(viewer, "DELETE", fmt.Sprintf("/api/v1/users/%d", ids["admin"]), "", nil), 403)
+	want("anonymous cannot delete users", do(anon, "DELETE", fmt.Sprintf("/api/v1/users/%d", ids["guest"]), "", nil), 401)
+	want("admin cannot delete itself", do(s.Client, "DELETE", fmt.Sprintf("/api/v1/users/%d", ids["admin"]), "", nil), 400)
+	want("delete user", do(s.Client, "DELETE", fmt.Sprintf("/api/v1/users/%d", ids["guest"]), "", nil), 200)
+	want("session of a deleted user", do(viewer, "GET", "/api/v1/services", "", nil), 401)
+	want("sign-in of a deleted user", do(anon, "POST", "/api/v1/login", guest, nil), 401)
+
 	want("logout", do(s.Client, "POST", "/api/v1/logout", "", nil), 200)
 	want("after logout", do(s.Client, "GET", "/api/v1/me", "", nil), 401)
-	for i := range 10 {
+	// Ten failures are allowed; the deleted user above was the first.
+	for i := range 9 {
 		want(fmt.Sprintf("wrong password %d", i), do(anon, "POST", "/api/v1/login", `{"user":"admin","password":"wrong"}`, nil), 401)
 	}
 	want("guessing is blocked, even with the right password", do(anon, "POST", "/api/v1/login", `{"user":"admin","password":"`+password+`"}`, nil), 429)
