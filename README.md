@@ -154,7 +154,12 @@ All numbers were measured on an Apple M5 laptop (10 cores, 16 GB) that was also 
     make web-test      # tsc and vitest
     make python-test   # Python SDK, including a run against a real server
 
-@@TESTS@@
+| Suite | Result on 30 December 2026 |
+| --- | --- |
+| Go unit tests with the race detector | 73 passed in the server, 5 in the Go SDK |
+| End-to-end | 5 passed in 54 s |
+| Dashboard | 9 passed, no type errors |
+| Python SDK | 8 passed |
 
 The end-to-end incident test runs the shop with its delays scaled to a tenth and checks detection, the ranking, the alert messages (webhook, mail and SentinelX stand-ins), and resolution. The restart test sends 10,000 spans, stops the server with SIGTERM right after the last acknowledgement, and finds all of them after a restart and again in a restored backup.
 
