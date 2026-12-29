@@ -53,8 +53,10 @@ bin/traceflow:
 eval:
 	go run ./cmd/anomaly-eval
 
+# A million spans into a real server process on port 7430. Needs about 1 GB of disk.
 bench:
-	go run ./cmd/bench
+	go build -p 3 -o bin/ ./cmd/traceflow ./cmd/bench
+	./bin/bench
 
 clean:
 	rm -rf bin web/out web/.next
