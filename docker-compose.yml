@@ -1,0 +1,29 @@
+# Not yet built or tested: Docker was not available where this was written.
+services:
+  traceflow:
+    build: .
+    image: traceflow:local
+    restart: unless-stopped
+    # Copy .env.example to .env to change settings.
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      TRACEFLOW_ADDR: 0.0.0.0:7400
+      TRACEFLOW_GRPC_ADDR: 0.0.0.0:7401
+      TRACEFLOW_DATA_DIR: /data
+    ports:
+      - "127.0.0.1:7400:7400"
+      - "127.0.0.1:7401:7401"
+    volumes:
+      - traceflow-data:/data
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    # Time to finish requests and write the queue after SIGTERM.
+    stop_grace_period: 30s
+
+volumes:
+  traceflow-data:
