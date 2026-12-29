@@ -219,6 +219,8 @@ func Judge(c Config, raw []Raw) []Verdict {
 	width := 1
 	if c.Metric == Latency {
 		width = chooseWidth(raw)
+		// Wide buckets are steadier, so fewer of them make a baseline.
+		c.MinBaseline = max(c.MinBaseline/width, 8)
 	}
 	out := make([]Verdict, len(raw))
 	d := New(c)
