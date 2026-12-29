@@ -10,7 +10,8 @@ export function dur(ms: number): string {
 }
 
 export function signed(ms: number): string {
-  return `${ms > 0 ? '+' : ms < 0 ? '−' : ''}${dur(Math.abs(ms))}`
+  const d = dur(Math.abs(ms))
+  return d.startsWith('0 ') ? d : `${ms > 0 ? '+' : '−'}${d}`
 }
 
 export function num(n: number): string {
@@ -28,6 +29,7 @@ export function rate(n: number): string {
 
 export function pct(f: number, digits = 1): string {
   if (f > 0 && f < 0.001) return '<0.1%'
+  if (f < 0) return f > -0.0005 ? '0%' : `−${pct(-f, digits)}`
   return `${(100 * f).toFixed(f === 0 || f === 1 ? 0 : digits)}%`
 }
 
@@ -64,9 +66,19 @@ export function ago(ms: number, now = Date.now()): string {
   return `${Math.floor(s / 86400)} d ago`
 }
 
-/** Round axis ticks that cover 0 to max. */
-export function ticks(max: number, count = 4): number[] {
+/** Drops decimals that say nothing on an axis: 5.00 s becomes 5 s. */
+export const axis = (label: string) => label.replace(/(\.\d*?)0+(?=\D|$)/, '$1').replace(/\.(?=\D|$)/, '')
+
+/** Keeps a number and its unit on one line. */
+export const glue = (text: string) => text.replace(/(\d) (ms|s|µs|min)\b/g, '$1\u00a0$2')
+
+/** Round axis ticks that cover 0 to max. Sizes step in powers of two. */
+export function ticks(max: number, count = 4, binary = false): number[] {
   if (!(max > 0)) return [0, 1]
+  if (binary) {
+    const step = 2 ** Math.ceil(Math.log2(max / count))
+    return Array.from({ length: Math.ceil(max / step) + 1 }, (_, i) => i * step)
+  }
   const raw = max / count
   const mag = 10 ** Math.floor(Math.log10(raw))
   const step = [1, 2, 2.5, 5, 10].map((m) => m * mag).find((s) => s >= raw) ?? raw
@@ -83,4 +95,13 @@ export function timeTicks(from: number, to: number, count: number): { t: number;
   const out = []
   for (let t = Math.ceil((from - zone) / step) * step + zone; t <= to; t += step) out.push({ t, label: step >= 86400000 ? day.format(t) : step < 60000 ? clock.format(t) : short.format(t) })
   return out
+}
+
+/** Turns a Go duration such as 168h0m0s into words. */
+export function words(d: string): string {
+  const m = /^(?:(\d+)h)?(?:(\d+)m)?(?:([\d.]+)s)?$/.exec(d)
+  if (!m || !d) return d
+  const s = Number(m[1] ?? 0) * 3600 + Number(m[2] ?? 0) * 60 + Number(m[3] ?? 0)
+  for (const [n, u] of [[86400, 'day'], [3600, 'hour'], [60, 'minute'], [1, 'second']] as const) if (s >= n && s % n === 0) return `${s / n} ${u}${s === n ? '' : 's'}`
+  return d
 }

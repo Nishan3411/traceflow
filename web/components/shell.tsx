@@ -138,7 +138,7 @@ function Frame({ path, children }: { path: string; children: React.ReactNode }) 
             )}
             <button className="btn quiet" aria-pressed={live} onClick={() => setLive(!live)} style={{ marginLeft: 'auto' }}>
               <span className="livedot" data-on={live && connected} />
-              {!connected ? 'Reconnecting' : live ? `Live, ${num(spansPerSecond)} spans/s` : 'Paused'}
+              {!connected ? 'Reconnecting' : !live ? 'Paused' : spansPerSecond === null ? 'Live' : `Live, ${num(spansPerSecond)} spans/s`}
             </button>
           </div>
           <Suspense>{children}</Suspense>

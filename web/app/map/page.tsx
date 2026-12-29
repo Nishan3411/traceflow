@@ -71,7 +71,13 @@ function Graph({ nodes, edges, focus, setFocus }: { nodes: Node[]; edges: Edge[]
           const x1 = a.x + W, y1 = a.y + H / 2, x2 = b.x - 2, y2 = b.y + H / 2
           const back = b.x <= a.x
           const mid = Math.max(40, (x2 - x1) / 2)
-          const d = e.service === e.target ? `M${a.x + W - 30},${a.y}c0,-22 26,-22 26,0` : back ? `M${a.x + W / 2},${a.y + H}C${a.x + W / 2},${a.y + H + 40} ${b.x + W / 2},${b.y + H + 40} ${b.x + W / 2},${b.y + H + 2}` : `M${x1},${y1}C${x1 + mid},${y1} ${x2 - mid},${y2} ${x2},${y2}`
+          // A line that skips a column turns in the first or the last gap,
+          // whichever keeps it clear of the boxes between.
+          const blocked = (y: number) => placed.some((q) => { const b2 = pos.get(q.id)!; return b2.x > a.x && b2.x < b.x && y > b2.y - 8 && y < b2.y + H + 8 })
+          const skips = !back && b.x - a.x > W + GX
+          const bend = GX * 0.6
+          const forward = !skips ? `M${x1},${y1}C${x1 + mid},${y1} ${x2 - mid},${y2} ${x2},${y2}` : blocked(y2) && !blocked(y1) ? `M${x1},${y1}H${x2 - GX}C${x2 - GX + bend},${y1} ${x2 - bend},${y2} ${x2},${y2}` : `M${x1},${y1}C${x1 + bend},${y1} ${x1 + GX - bend},${y2} ${x1 + GX},${y2}H${x2}`
+          const d = e.service === e.target ? `M${a.x + W - 30},${a.y}c0,-22 26,-22 26,0` : back ? `M${a.x + W / 2},${a.y + H}C${a.x + W / 2},${a.y + H + 40} ${b.x + W / 2},${b.y + H + 40} ${b.x + W / 2},${b.y + H + 2}` : forward
           return <path key={`${e.service} ${e.target} ${e.protocol}`} d={d} fill="none" stroke={bad ? 'var(--crit)' : 'var(--ink2)'} strokeWidth={1.2 + 3 * Math.sqrt(e.rate / top)} opacity={focus && focus !== e.service && focus !== e.target ? 0.12 : 0.75} markerEnd={`url(#arrow-${bad ? 'bad' : 'line'})`}><title>{`${e.service} to ${e.target}: ${rate(e.rate)}, p95 ${dur(e.p95)}, ${pct(e.error_rate)} failed`}</title></path>
         })}
         {nodes.map((n) => {

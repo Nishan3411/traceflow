@@ -3,11 +3,10 @@
 import { ChevronDown, ChevronRight, CircleAlert, X } from 'lucide-react'
 import { useMemo, useRef, useState } from 'react'
 import { useServiceColor } from '@/lib/colors'
-import { dur, ticks, time } from '@/lib/format'
+import { axis, dur, ticks, time } from '@/lib/format'
 import type { LogRow, Trace, TraceSpan } from '@/lib/types'
 import { Attributes, Service } from './ui'
 
-const KINDS = ['', 'internal', 'server', 'client', 'producer', 'consumer']
 const PAGE = 500
 
 export function Waterfall({ trace, logs }: { trace: Trace; logs: LogRow[] }) {
@@ -58,7 +57,7 @@ export function Waterfall({ trace, logs }: { trace: Trace; logs: LogRow[] }) {
           <button className="btn" aria-pressed={criticalOnly} onClick={() => setCriticalOnly(!criticalOnly)}>{criticalOnly ? 'Show all spans' : 'Only the critical path'}</button>
         </header>
         <div className="wf" ref={list}>
-          <div className="wf-head"><div>Span</div><div className="wf-axis">{ticks(total, 4).filter((t) => t <= total).map((t) => <span key={t} style={{ left: `${(100 * t) / total}%` }}>{dur(t)}</span>)}</div></div>
+          <div className="wf-head"><div>Span</div><div className="wf-axis">{ticks(total, 4).filter((t) => t <= total).map((t) => <span key={t} style={{ left: `${(100 * t) / total}%` }}>{axis(dur(t))}</span>)}</div></div>
           {visible.slice(0, max).map((s) => {
             const left = (100 * s.offset_ms) / total, width = (100 * s.duration_ms) / total
             return (
@@ -90,7 +89,7 @@ export function Waterfall({ trace, logs }: { trace: Trace; logs: LogRow[] }) {
           <div className="body stack">
             <dl className="kv">
               <dt>Service</dt><dd><Service name={span.service} /></dd>
-              <dt>Kind</dt><dd>{KINDS[span.kind] || 'unspecified'}</dd>
+              <dt>Kind</dt><dd>{span.kind}</dd>
               <dt>Starts at</dt><dd>+{dur(span.offset_ms)}</dd>
               <dt>Duration</dt><dd>{dur(span.duration_ms)}</dd>
               <dt>Self time</dt><dd>{dur(span.self_ms)}</dd>

@@ -3,7 +3,7 @@
 import { Info } from 'lucide-react'
 import Link from 'next/link'
 import { query } from '@/lib/api'
-import { dur, pct, signed } from '@/lib/format'
+import { dur, glue, pct, signed } from '@/lib/format'
 import type { Contribution, RootCause } from '@/lib/types'
 import { Panel, Service } from './ui'
 
@@ -37,9 +37,9 @@ export function RootCauseView({ result, children }: { result: RootCause; childre
     <div className="stack">
       <Panel title="Likely contributor" hint={`Confidence: ${result.confidence}. ${result.current_traces} recent traces against ${result.baseline_traces} from before.`}>
         <div className="stack" style={{ gap: 12 }}>
-          <p className="verdict">{result.verdict}</p>
+          <p className="verdict">{glue(result.verdict)}</p>
           {top?.evidence && result.confidence !== 'none' && (
-            <div><h3>Evidence for <span className="mono">{top.op}</span> in {top.service}</h3><ul style={{ listStyle: 'disc', paddingLeft: 18 }}>{top.evidence.map((e) => <li key={e}>{e}</li>)}</ul></div>
+            <div><h3>Evidence for <span className="mono">{top.op}</span> in {top.service}</h3><ul style={{ listStyle: 'disc', paddingLeft: 18 }}>{top.evidence.map((e) => <li key={e}>{glue(e)}</li>)}</ul></div>
           )}
           {result.caveats.map((c) => <div key={c} className="notice"><Info size={16} aria-hidden="true" /><span>{c}</span></div>)}
           {result.exemplar_traces && result.exemplar_traces.length > 0 && <div className="row"><span className="muted">Slowest traces</span>{result.exemplar_traces.map((t) => <Link key={t} className="mono" href={`/traces/${query({ id: t })}`}>{t.slice(0, 8)}</Link>)}</div>}

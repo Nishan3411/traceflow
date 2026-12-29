@@ -18,10 +18,13 @@ export function LatencyChart({ points, range, markers, height = 210 }: { points:
   )
 }
 
+/** Buckets only partly inside the range would look like a drop in traffic. */
+export const whole = (points: Point[], r: Range) => points.filter((p) => p.t >= r.from && p.t + r.step <= r.to)
+
 export function RateChart({ points, range, markers }: { points: Point[]; range: Range; markers?: Marker[] }) {
-  return <TimeChart title="Requests" range={range} format={rate} markers={markers} series={[{ name: 'requests', color: 'var(--s1)', area: true, points: pick(points, (p) => p.rate) }]} />
+  return <TimeChart title="Requests" range={range} format={rate} markers={markers} series={[{ name: 'requests', color: 'var(--s1)', area: true, points: pick(whole(points, range), (p) => p.rate) }]} />
 }
 
 export function ErrorChart({ points, range, markers }: { points: Point[]; range: Range; markers?: Marker[] }) {
-  return <TimeChart title="Error rate" range={range} format={(v) => pct(v)} markers={markers} series={[{ name: 'failed', color: 'var(--crit)', area: true, points: pick(points, (p) => p.error_rate) }]} />
+  return <TimeChart title="Error rate" range={range} max={points.some((p) => p.error_rate > 0) ? undefined : 0.05} format={(v) => pct(v)} markers={markers} series={[{ name: 'failed', color: 'var(--crit)', area: true, points: pick(points, (p) => p.error_rate) }]} />
 }

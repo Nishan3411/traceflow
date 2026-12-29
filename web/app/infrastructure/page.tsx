@@ -39,7 +39,7 @@ export default function Page() {
                 <Panel title="Processes" hint={d.process_cpu.length > 8 ? `The first 8 of ${d.process_cpu.length} processes.` : undefined}>
                   <div className="grid2">
                     <TimeChart title="CPU, share of the machine" range={d} format={(v) => pct(v)} series={fold(d.process_cpu)} />
-                    <TimeChart title="Resident memory" range={d} format={bytes} series={fold(d.process_memory)} />
+                    <TimeChart title="Resident memory" range={d} binary format={bytes} series={fold(d.process_memory)} />
                   </div>
                 </Panel>
               )}
@@ -65,7 +65,7 @@ function Explorer() {
       <Load of={r}>
         {(d) => d.series.length ? (
           <>
-            <TimeChart title={`${chosen.name}, ${chosen.type}`} range={d} format={(v) => unit(v, chosen.type === 'sum' ? '' : chosen.unit)}
+            <TimeChart title={`${chosen.name}, ${chosen.type}`} range={d} format={(v) => unit(v, chosen.type === 'sum' ? '' : chosen.unit)} binary={chosen.unit === 'By'}
               series={d.series.slice(0, 8).map((s) => ({ name: [s.service, ...Object.values(s.attrs ?? {}).map(String)].join(' '), color: color(s.service), points: (s.points ?? []).map((p) => ({ t: p.t, v: s.type === 'sum' ? p.sum : p.p95 || p.avg })) }))} />
             <p className="muted">{chosen.type === 'sum' ? 'Increase per point.' : chosen.type === 'histogram' ? 'p95 per point, estimated from histogram buckets.' : 'Mean per point.'}{d.series.length > 8 && ` The first 8 of ${d.series.length} series.`}</p>
           </>

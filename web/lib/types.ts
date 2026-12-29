@@ -11,7 +11,7 @@ export type Rule = { id: number; name: string; enabled: boolean; kind: 'threshol
 export type ErrorGroup = { fingerprint: string; service: string; op: string; type: string; message: string; stack?: string; count: number; first_seen_ns: number; last_seen_ns: number; sample_trace?: string; status: 'open' | 'resolved' | 'ignored'; regressed: boolean; in_range?: number; spark?: { t: number; count: number }[] }
 export type LogRow = { time_ns: number; service: string; host?: string; severity: number; severity_text: string; body: string; attrs?: Record<string, unknown>; trace_id: string; span_id: string }
 export type TraceSpan = {
-  span_id: string; parent_id: string; name: string; kind: number; start_ns: number; error: boolean; status_msg?: string; attrs?: Record<string, unknown>
+  span_id: string; parent_id: string; name: string; kind: string; start_ns: number; error: boolean; status_msg?: string; attrs?: Record<string, unknown>
   events?: { time_ns: number; name: string; attrs?: Record<string, unknown> }[]; links?: { trace_id: string; span_id: string }[]
   service: string; host?: string; resource?: { id: string; attrs: Record<string, unknown> }; op: string; db_system?: string; db_statement?: string
   depth: number; offset_ms: number; duration_ms: number; self_ms: number; critical_ms: number; skew_ms?: number; orphan?: boolean; children: number

@@ -3,10 +3,10 @@
 import { useState } from 'react'
 import { Empty, Failure, Load, Panel, Stats, Table } from '@/components/ui'
 import { call, useApi, useLive } from '@/lib/api'
-import { bytes, num, stamp } from '@/lib/format'
+import { bytes, num, stamp, words } from '@/lib/format'
 import type { Key, Status, User } from '@/lib/types'
 
-const LABELS: [string, string][] = [['bucket', 'Finest interval'], ['span_retention', 'Traces kept for'], ['log_retention', 'Logs kept for'], ['hour_rollups', 'Hourly totals kept for'], ['max_db_mb', 'Size limit (MB, 0 is none)'], ['eval_interval', 'Rules checked every'], ['grpc', 'OTLP/gRPC address']]
+const LABELS: [string, string][] = [['bucket', 'Finest interval'], ['span_retention', 'Traces kept for'], ['log_retention', 'Logs kept for'], ['hour_rollups', 'Hourly totals kept for'], ['max_db_mb', 'Size limit in MB, 0 is none'], ['eval_interval', 'Rules checked every'], ['grpc', 'OTLP/gRPC address']]
 
 export default function Page() {
   const { user } = useLive()
@@ -20,7 +20,7 @@ export default function Page() {
             <Stats items={[['Spans', num(d.stats.spans)], ['Traces', num(d.stats.traces)], ['Log lines', num(d.stats.logs)], ['Metric series', num(d.stats.series)], ['On disk', bytes(d.stats.bytes)], ['Waiting to be written', num(d.stats.queued)]]} />
             <Panel title="Configuration" hint={`Version ${d.version}. Set by environment variables when the server starts.`}>
               <dl className="kv" style={{ fontSize: 14 }}>
-                {LABELS.map(([k, l]) => [<dt key={k}>{l}</dt>, <dd key={`${k}v`}>{d.settings[k]}</dd>])}
+                {LABELS.map(([k, l]) => [<dt key={k}>{l}</dt>, <dd key={`${k}v`}>{words(String(d.settings[k]))}</dd>])}
                 <dt>Alerts are sent to</dt><dd>{d.channels?.length ? d.channels.join(', ') : 'nowhere, only shown here'}</dd>
                 <dt>Explanations</dt><dd>{d.claude ? 'Claude, with a local template if it cannot be reached' : 'local template, no AI key is set'}</dd>
               </dl>

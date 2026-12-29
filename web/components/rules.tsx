@@ -9,7 +9,8 @@ const NEW: Rule = { id: 0, name: '', enabled: true, kind: 'threshold', metric: '
 const LABEL: Record<string, string> = { p50: 'p50 response time', p95: 'p95 response time', p99: 'p99 response time', mean: 'Mean response time', error_rate: 'Error rate', request_rate: 'Requests per second', latency: 'Response time', traffic: 'Traffic drop' }
 
 function describe(r: Rule): string {
-  const where = [r.service || 'any service', r.op].filter(Boolean).join(' ')
+  const where = [r.service || (r.metric.startsWith('system.') ? 'any host' : 'any service'), r.op].filter(Boolean).join(' ')
+  if (r.metric === 'traffic' && r.kind === 'anomaly') return `Requests to ${where} fall far below their own recent baseline`
   if (r.kind === 'anomaly') return `${LABEL[r.metric]} of ${where} departs from its own recent baseline`
   const v = r.metric === 'error_rate' || r.metric.endsWith('utilization') ? `${+(100 * (r.threshold ?? 0)).toFixed(2)}%` : ['p50', 'p95', 'p99', 'mean'].includes(r.metric) ? `${r.threshold} ms` : r.threshold
   return `${LABEL[r.metric] ?? r.metric} of ${where} ${r.compare === '<' ? 'below' : 'above'} ${v} over ${r.window_s} s${r.for_s ? `, for ${r.for_s} s` : ''}`

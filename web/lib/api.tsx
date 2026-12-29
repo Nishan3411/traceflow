@@ -27,7 +27,7 @@ export async function call<T>(method: string, path: string, body?: unknown, sign
 
 export const RANGES = ['5m', '15m', '1h', '6h', '24h', '7d', '30d'] as const
 
-type Live = { user: User | null; range: string; setRange: (r: string) => void; live: boolean; setLive: (v: boolean) => void; beat: number; connected: boolean; spansPerSecond: number; firing: number; refreshAlerts: () => void; notice: Alert | null; dismiss: () => void }
+type Live = { user: User | null; range: string; setRange: (r: string) => void; live: boolean; setLive: (v: boolean) => void; beat: number; connected: boolean; spansPerSecond: number | null; firing: number; refreshAlerts: () => void; notice: Alert | null; dismiss: () => void }
 
 const Ctx = createContext<Live | null>(null)
 export const useLive = () => useContext(Ctx)!
@@ -38,7 +38,7 @@ export function LiveProvider({ children, user }: { children: React.ReactNode; us
   const [live, setLive] = useState(true)
   const [beat, setBeat] = useState(0)
   const [connected, setConnected] = useState(false)
-  const [spansPerSecond, setRate] = useState(0)
+  const [spansPerSecond, setRate] = useState<number | null>(null)
   const [firing, setFiring] = useState(0)
   const [notice, setNotice] = useState<Alert | null>(null)
   const last = useRef(0)

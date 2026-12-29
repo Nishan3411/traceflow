@@ -9,7 +9,7 @@ import { RootCauseView } from '@/components/rootcause'
 import { Rules } from '@/components/rules'
 import { Empty, Failure, Load, Panel, Service, SeverityTag, StateTag, Stats, Table } from '@/components/ui'
 import { call, query, useApi } from '@/lib/api'
-import { ago, dur, stamp } from '@/lib/format'
+import { ago, dur, glue, num, pct, stamp } from '@/lib/format'
 import type { Alert, Delivery, Point, Range } from '@/lib/types'
 
 export default function Page() {
@@ -20,9 +20,9 @@ export default function Page() {
   return (
     <div className="stack">
       <h1>Alerts</h1>
-      <nav className="row" aria-label="Alerts and rules">
-        <Link className={`btn ${tab === 'alerts' ? 'primary' : ''}`} aria-current={tab === 'alerts' ? 'page' : undefined} href="/alerts/">Alerts</Link>
-        <Link className={`btn ${tab === 'rules' ? 'primary' : ''}`} aria-current={tab === 'rules' ? 'page' : undefined} href="/alerts/?tab=rules">Rules</Link>
+      <nav className="tabs" aria-label="Alerts and rules">
+        <Link aria-current={tab === 'alerts' ? 'page' : undefined} href="/alerts/">Alerts</Link>
+        <Link aria-current={tab === 'rules' ? 'page' : undefined} href="/alerts/?tab=rules">Rules</Link>
       </nav>
       {tab === 'rules' ? <Rules /> : <List />}
     </div>
@@ -48,6 +48,12 @@ function List() {
   )
 }
 
+function reading(a: Alert, v: number): string {
+  if (a.metric === 'error_rate' || a.metric.endsWith('utilization')) return pct(v)
+  if (['latency', 'p50', 'p95', 'p99', 'mean'].includes(a.metric)) return dur(v)
+  return a.metric === 'request_rate' || a.metric === 'traffic' ? `${num(v)}/s` : num(v)
+}
+
 function Detail({ id }: { id: string }) {
   const r = useApi<{ alert: Alert; deliveries: Delivery[] | null }>(`alerts/${encodeURIComponent(id)}`)
   if (r.error?.status === 404) return <div className="panel"><Empty title="This alert does not exist"><Link href="/alerts/">All alerts</Link></Empty></div>
@@ -59,9 +65,11 @@ function Detail({ id }: { id: string }) {
             <p><Link href="/alerts/">Alerts</Link></p>
             <h1>{a.rule}: {[a.service, a.op, a.host].filter(Boolean).join(' ')}</h1>
             <div className="row"><StateTag state={a.state} /><SeverityTag severity={a.severity} />{a.service && <Service name={a.service} />}</div>
-            <p>{a.summary}</p>
+            <p>{a.state === 'pending' ? '' : 'Latest reading: '}{glue(a.summary)}</p>
           </div>
           <Stats items={[
+            ['Worst value', reading(a, a.peak)],
+            [a.kind === 'anomaly' ? 'Normal value' : 'Limit', reading(a, a.expected)],
             ['Data went wrong', <small key="a">{stamp(a.onset_ns / 1e6)}</small>],
             ['Fired', <small key="b">{a.fired_ns ? <>{stamp(a.fired_ns / 1e6)}, {dur((a.fired_ns - a.onset_ns) / 1e6)} later</> : 'not yet'}</small>],
             ['Resolved', <small key="c">{a.resolved_ns ? stamp(a.resolved_ns / 1e6) : 'not yet'}</small>],

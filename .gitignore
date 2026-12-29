@@ -13,3 +13,5 @@ __pycache__/
 .pytest_cache/
 .env
 .DS_Store
+# written by next dev
+/web/AGENTS.md
