@@ -168,6 +168,17 @@ func (d *DB) Users() ([]User, error) {
 	return out, rows.Err()
 }
 
+// DeleteUser removes a user and their sessions. The last administrator stays,
+// because nobody could manage the server afterwards.
+func (d *DB) DeleteUser(id int64) error {
+	res, err := d.db.Exec(`DELETE FROM users WHERE id = ?1 AND (role <> 'admin' OR (SELECT count(*) FROM users WHERE role = 'admin') > 1)`, id)
+	if err := d.one(res, err); err != nil {
+		return err
+	}
+	_, err = d.db.Exec("DELETE FROM sessions WHERE user = ?", id)
+	return err
+}
+
 // decoy is verified for unknown users, so response time reveals nothing.
 var decoy = sync.OnceValue(func() string { return hashPassword("decoy password") })
 

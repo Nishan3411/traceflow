@@ -107,6 +107,7 @@ func (s *Server) Handler() http.Handler {
 	admin("DELETE", "keys/{id}", s.deleteKey)
 	admin("GET", "users", func(*http.Request) (any, error) { return wrap("users")(s.DB.Users()) })
 	admin("POST", "users", s.saveUser)
+	admin("DELETE", "users/{id}", s.deleteUser)
 	mux.HandleFunc("GET /api/v1/events", s.events)
 	mux.HandleFunc("/api/", func(w http.ResponseWriter, r *http.Request) { writeErr(w, http.StatusNotFound, "no such endpoint") })
 	mux.Handle("/", s.UI)

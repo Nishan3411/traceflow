@@ -721,3 +721,14 @@ func (s *Server) saveUser(r *http.Request) (any, error) {
 	}
 	return map[string]bool{"ok": true}, s.DB.SetUser(strings.TrimSpace(in.Name), in.Password, in.Role)
 }
+
+func (s *Server) deleteUser(r *http.Request) (any, error) {
+	id, err := pathID(r)
+	if err != nil {
+		return nil, err
+	}
+	if id == userOf(r).ID {
+		return nil, bad("you cannot delete yourself")
+	}
+	return map[string]bool{"ok": true}, s.DB.DeleteUser(id)
+}
