@@ -10,7 +10,7 @@ A checkout that normally takes 0.2 s suddenly takes 8. Every service involved lo
 
 It is a single binary with a built-in dashboard and an embedded database. Any standard OpenTelemetry SDK can send to it unmodified.
 
-I built it to understand the parts of tools like Jaeger, Grafana and Datadog that are easy to use and hard to get right: mergeable percentiles, critical paths, and alerting that does not cry wolf.
+It explores the parts of tools like Jaeger, Grafana and Datadog that are easy to use and hard to get right: mergeable percentiles, critical paths, and alerting that does not cry wolf.
 
 ## See it work
 
