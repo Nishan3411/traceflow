@@ -81,7 +81,7 @@ func span(p *tracepb.Span) *model.Span {
 	s := &model.Span{
 		Name:    clip(p.Name, maxName),
 		StartNS: int64(p.StartTimeUnixNano),
-		Attrs:   attrs(p.Attributes),
+		Attrs:   scrubbed(p.Attributes), // derive needs the statement and masks it
 	}
 	copy(s.TraceID[:], p.TraceId)
 	copy(s.SpanID[:], p.SpanId)
@@ -127,8 +127,13 @@ func derive(s *model.Span) {
 	s.Op = s.Name
 	s.Peer = str("server.address", "net.peer.name", "peer.service", "net.peer.ip")
 
-	if s.DBSystem = str("db.system.name", "db.system"); s.DBSystem != "" {
-		raw := str("db.query.text", "db.statement")
+	raw := str(statementKeys...)
+	if s.DBSystem = str("db.system.name", "db.system"); s.DBSystem == "" && raw != "" {
+		// The system is a required attribute, but some instrumentation omits it.
+		// The statement still has to be masked.
+		s.DBSystem = guessSystem(raw)
+	}
+	if s.DBSystem != "" {
 		op, coll := str("db.operation.name", "db.operation"), str("db.collection.name", "db.sql.table", "db.mongodb.collection")
 		var n sqlnorm.Result
 		if raw != "" && isSQL(s.DBSystem) {
@@ -147,7 +152,7 @@ func derive(s *model.Span) {
 		}
 		s.DBStatement, s.DBHash = clip(n.Text, maxValue), n.Hash
 		if raw != "" {
-			for _, k := range []string{"db.query.text", "db.statement"} {
+			for _, k := range statementKeys {
 				if _, ok := s.Attrs[k]; ok {
 					s.Attrs[k] = s.DBStatement // literals never reach the disk
 				}
@@ -183,9 +188,38 @@ func derive(s *model.Span) {
 
 var shortWord = regexp.MustCompile(`^[A-Za-z_.]{1,32}$`)
 
+// statementKeys hold a database statement, with the values it was called with.
+var statementKeys = []string{"db.query.text", "db.statement"}
+
+const unknownSystem = "unknown"
+
+// The second word tells SQL from commands of other systems such as Redis SET.
+var sqlStart = regexp.MustCompile(`(?is)^\s*(select\b|insert\s+into\b|update\s+\S+\s+set\b|delete\s+from\b|with\s+\S+.*\bas\b|merge\s+into\b|(create|alter|drop|truncate)\s+(table|index|view)\b)`)
+
+var leadingComments = regexp.MustCompile(`^(?s:\s*/\*.*?\*/|\s*--[^\n]*\n)+`)
+
+func guessSystem(statement string) string {
+	if sqlStart.MatchString(leadingComments.ReplaceAllString(statement, "")) {
+		return "other_sql"
+	}
+	return unknownSystem
+}
+
+// maskStatement is for places with no span to derive an operation from.
+func maskStatement(statement string) string {
+	if guessSystem(statement) != unknownSystem {
+		return clip(sqlnorm.Normalize(statement).Text, maxValue)
+	}
+	op, _, _ := strings.Cut(strings.TrimSpace(statement), " ")
+	if !shortWord.MatchString(op) {
+		return "[redacted]"
+	}
+	return op
+}
+
 func isSQL(system string) bool {
 	switch strings.ToLower(system) {
-	case "redis", "mongodb", "memcached", "elasticsearch", "opensearch", "dynamodb", "aws.dynamodb", "couchdb", "neo4j", "hbase":
+	case unknownSystem, "redis", "mongodb", "memcached", "elasticsearch", "opensearch", "dynamodb", "aws.dynamodb", "couchdb", "neo4j", "hbase":
 		return false
 	}
 	return true
@@ -222,7 +256,18 @@ func resource(r *respb.Resource) (*model.Resource, string, string) {
 	return out, service, clip(host, 128)
 }
 
+// attrs converts attributes and removes the values of database statements.
 func attrs(kvs []*common.KeyValue) map[string]any {
+	m := scrubbed(kvs)
+	for _, k := range statementKeys {
+		if v, ok := m[k]; ok {
+			m[k] = maskStatement(fmt.Sprint(v))
+		}
+	}
+	return m
+}
+
+func scrubbed(kvs []*common.KeyValue) map[string]any {
 	if len(kvs) == 0 {
 		return nil
 	}
@@ -244,7 +289,7 @@ var secretKey = regexp.MustCompile(`(?i)(authorization|cookie|password|passwd|se
 func scrub(k string, v any) any {
 	s, ok := v.(string)
 	switch {
-	case secretKey.MatchString(k):
+	case secretKey.MatchString(k), strings.HasPrefix(k, "db.query.parameter."), strings.HasPrefix(k, "db.operation.parameter."):
 		return "[redacted]"
 	case !ok:
 		return v

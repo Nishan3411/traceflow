@@ -2,6 +2,7 @@ package otlp
 
 import (
 	"encoding/json"
+	"fmt"
 	"math"
 	"strings"
 	"testing"
@@ -10,6 +11,7 @@ import (
 	collogs "go.opentelemetry.io/proto/otlp/collector/logs/v1"
 	colmetrics "go.opentelemetry.io/proto/otlp/collector/metrics/v1"
 	coltrace "go.opentelemetry.io/proto/otlp/collector/trace/v1"
+	common "go.opentelemetry.io/proto/otlp/common/v1"
 	"google.golang.org/protobuf/proto"
 
 	"github.com/Nishan3411/traceflow/internal/model"
@@ -94,6 +96,39 @@ func TestDatabaseSpans(t *testing.T) {
 		if s.Op != c.op || s.DBStatement != c.normal || s.Attrs[c.attr] != c.normal {
 			t.Errorf("%s: op=%q stmt=%q attr=%q", c.system, s.Op, s.DBStatement, s.Attrs[c.attr])
 		}
+	}
+}
+
+// Instrumentation that forgets to name the database must not bypass masking.
+func TestStatementWithoutSystem(t *testing.T) {
+	for _, c := range []struct{ name, attr, stmt, system, op, normal string }{
+		{"query", "db.query.text", "SELECT * FROM users WHERE email='a@b.example'", "other_sql", "SELECT users", "SELECT * FROM users WHERE email = ?"},
+		{"query", "db.statement", "/* app */ update users set pin = 4711", "other_sql", "UPDATE users", "UPDATE users SET pin = ?"},
+		{"SET session:99 supersecret", "db.statement", "SET session:99 supersecret", "unknown", "SET", "SET"},
+		{"query", "db.statement", `{"find":"users","filter":{"name":"supersecret"}}`, "unknown", "query", "query"},
+	} {
+		s := &model.Span{Name: c.name, Kind: model.KindClient, Attrs: map[string]any{c.attr: c.stmt}}
+		derive(s)
+		if s.DBSystem != c.system || s.Op != c.op || !strings.EqualFold(s.DBStatement, c.normal) || s.Attrs[c.attr] != s.DBStatement {
+			t.Errorf("%q: system=%q op=%q stmt=%q attr=%q", c.stmt, s.DBSystem, s.Op, s.DBStatement, s.Attrs[c.attr])
+		}
+		if all := fmt.Sprint(s); strings.Contains(all, "supersecret") || strings.Contains(all, "a@b.example") || strings.Contains(all, "4711") {
+			t.Errorf("a value survived: %s", all)
+		}
+	}
+}
+
+// Logs, events and query parameters carry the same values as the statement.
+func TestStatementValuesOutsideSpans(t *testing.T) {
+	kv := func(k, v string) *common.KeyValue {
+		return &common.KeyValue{Key: k, Value: &common.AnyValue{Value: &common.AnyValue_StringValue{StringValue: v}}}
+	}
+	m := attrs([]*common.KeyValue{
+		kv("db.query.text", "SELECT 1 FROM t WHERE a = 'supersecret'"), kv("db.statement", "GET supersecret"),
+		kv("db.query.parameter.0", "supersecret"), kv("db.operation.parameter.name", "supersecret"),
+	})
+	if strings.Contains(fmt.Sprint(m), "supersecret") {
+		t.Errorf("a value survived: %v", m)
 	}
 }
 
