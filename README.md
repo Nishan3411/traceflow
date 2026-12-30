@@ -146,7 +146,7 @@ The main decisions, with the reasoning in [docs/ARCHITECTURE.md](docs/ARCHITECTU
 
 ## Tests and measurements
 
-All numbers were measured on an Apple M5 laptop (10 cores, 16 GB) that was also running other work.
+All numbers were measured on an Apple M5 laptop (10 cores, 16 GB).
 
     make test          # Go unit tests and vet
     make race          # the same with the race detector
@@ -163,22 +163,22 @@ All numbers were measured on an Apple M5 laptop (10 cores, 16 GB) that was also 
 
 The end-to-end incident test runs the shop with its delays scaled to a tenth and checks detection, the ranking, the alert messages (webhook, mail and SentinelX stand-ins), and resolution. The restart test sends 10,000 spans, stops the server with SIGTERM right after the last acknowledgement, and finds all of them after a restart and again in a restored backup.
 
-**Ingest and queries** (`make bench`): 1,000,000 spans in 100,000 traces spread over an hour, sent over OTLP/HTTP by 8 exporters, 500 spans per request. The load generator shares the machine with the server.
+**Ingest and queries** (`make bench`): 1,000,000 spans in 100,000 traces spread over an hour, sent over OTLP/HTTP by 8 exporters, 500 spans per request. The load generator shares the machine with the server; nothing else heavy was running. Of two runs, the slower figure of each row is shown.
 
 | | |
 | --- | --- |
-| Ingest, until the last span was committed | 40,342 spans/s |
-| Requests answered 429 and retried | 3,620 |
+| Ingest, until the last span was committed | 139,017 spans/s |
+| Requests answered 429 and retried | 1,472 |
 | Storage, with indexes and rollups | 302 bytes per span |
 
 | Query, whole HTTP round trip, 200 samples | p50 | p95 | p99 |
 | --- | ---: | ---: | ---: |
-| Trace by ID | 0.7 ms | 1.0 ms | 1.1 ms |
-| Newest 50 traces of a service | 0.4 ms | 0.5 ms | 0.7 ms |
-| Slowest 50 traces of a service | 112.5 ms | 319.8 ms | 611.1 ms |
-| Service overview | 76.3 ms | 107.4 ms | 128.8 ms |
-| Endpoint table with percentiles | 4.4 ms | 5.8 ms | 7.7 ms |
-| Service map | 6.4 ms | 7.7 ms | 8.9 ms |
+| Trace by ID | 0.3 ms | 0.7 ms | 1.1 ms |
+| Newest 50 traces of a service | 0.2 ms | 0.2 ms | 0.3 ms |
+| Slowest 50 traces of a service | 54.9 ms | 57.0 ms | 68.4 ms |
+| Service overview | 51.7 ms | 54.0 ms | 64.5 ms |
+| Endpoint table with percentiles | 3.3 ms | 4.8 ms | 5.1 ms |
+| Service map | 4.4 ms | 5.8 ms | 6.0 ms |
 
 The exporters outran the server here, and the 429 answers are the back-pressure working as intended. Finding the slowest traces scans the time range, which is why it is the slow one.
 
