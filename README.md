@@ -202,7 +202,7 @@ Median delay to detection was 50 s with 10 s buckets, against 30 s for the simpl
 - OTLP has no identity for logs and delta metrics, so a retried batch can count those twice. The legacy Summary metric type is rejected. Percentiles of histogram metrics are approximate.
 - Everyone who signs in sees all data. The two roles are viewer and admin.
 - A Python server that forks workers must call `traceflow.start` in each worker.
-- **Written but not tested for real**: the container has run on linux/arm64 only, webhook, SMTP and SentinelX delivery ran only against local stand-ins, and the optional Claude explanation ran only against a stand-in API. Without a key, a local template writes the explanation and the page says so.
+- **Written but not tested for real**: the container has run on linux/arm64 only, webhook and SMTP delivery ran only against local stand-ins, SentinelX delivery was tried once against a real SentinelX, and the optional Claude explanation ran only against a stand-in API. Without a key, a local template writes the explanation and the page says so.
 
 Before exposing it to a network, read [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md). It covers TLS, backups, upgrades and what to do before real use.
 
