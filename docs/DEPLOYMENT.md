@@ -2,9 +2,9 @@
 
 TraceFlow is one process with one data directory. It needs no other service.
 
-> The container files have **not yet been built or tested**: Docker was not
-> available on the machine where they were written. The cross-compile they rely on
-> (`CGO_ENABLED=0`, Linux, amd64 and arm64) was checked. Everything under
+> The container was built and run on linux/arm64: health check, ingest, and a
+> restart with the data kept. It has not been tried on linux/amd64, where only the
+> cross-compile was checked. Everything under
 > "Local run" and "Backup and restore" is covered by automated tests.
 
 ## Local run
@@ -118,8 +118,8 @@ load. At least:
 - Terminate TLS, and set the three proxy settings above.
 - Set your own secrets, and give each service its own ingest key so that one can
   be revoked (Settings, or `POST /api/v1/keys`).
-- Decide what telemetry may contain. SQL literals and attributes named like
-  credentials are removed, but log messages, exception messages and URL paths are
+- Decide what telemetry may contain. The values in database statements, query
+  parameters and attributes named like credentials are removed, but log messages, exception messages and URL paths are
   stored as sent. Anyone who can sign in can read them all; there are no
   per-team permissions.
 - Set retention and a size limit, watch the disk, and schedule and rehearse

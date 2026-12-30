@@ -1,4 +1,4 @@
-# Not yet built or tested: Docker was not available where this was written.
+# Built and run once with Docker 29.5 on linux/arm64 (Colima), 30 December 2026.
 FROM node:26.15.0-alpine@sha256:df75aada7d777a1df91caffb68473c444bd6c9704280d878e6d66b4f638a58d3 AS web
 WORKDIR /src/web
 COPY web/package.json web/package-lock.json ./

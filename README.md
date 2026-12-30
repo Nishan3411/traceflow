@@ -156,7 +156,7 @@ All numbers were measured on an Apple M5 laptop (10 cores, 16 GB) that was also 
 
 | Suite | Result on 30 December 2026 |
 | --- | --- |
-| Go unit tests with the race detector | 73 passed in the server, 5 in the Go SDK |
+| Go unit tests with the race detector | 75 passed in the server, 5 in the Go SDK |
 | End-to-end | 5 passed in 54 s |
 | Dashboard | 9 passed, no type errors |
 | Python SDK | 8 passed |
@@ -202,7 +202,7 @@ Median delay to detection was 50 s with 10 s buckets, against 30 s for the simpl
 - OTLP has no identity for logs and delta metrics, so a retried batch can count those twice. The legacy Summary metric type is rejected. Percentiles of histogram metrics are approximate.
 - Everyone who signs in sees all data. The two roles are viewer and admin.
 - A Python server that forks workers must call `traceflow.start` in each worker.
-- **Written but not tested for real**: the container files have not been built, webhook, SMTP and SentinelX delivery ran only against local stand-ins, and the optional Claude explanation ran only against a stand-in API. Without a key, a local template writes the explanation and the page says so.
+- **Written but not tested for real**: the container has run on linux/arm64 only, webhook, SMTP and SentinelX delivery ran only against local stand-ins, and the optional Claude explanation ran only against a stand-in API. Without a key, a local template writes the explanation and the page says so.
 
 Before exposing it to a network, read [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md). It covers TLS, backups, upgrades and what to do before real use.
 
