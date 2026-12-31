@@ -1,7 +1,9 @@
 'use client'
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { Space, spot, useSpace } from '@/components/space'
 import { dur, glue, pct, signed } from '@/lib/format'
+import type { Field } from '~/scene/field'
 import { FROM, TO, incident, quantile } from '~/lib/incident'
 
 const SPEED = 16, WINDOW = 20_000
@@ -18,6 +20,15 @@ export function Replay() {
   const dots = useMemo(() => [...incident.traces].sort((a, b) => a[0] - b[0]), [])
   const { fired_ms: fired, resolved_ms: over, root_cause: cause } = incident
 
+  const solid = useSpace<Field>(async (canvas, o) => {
+    const made = await (await import('~/scene/field')).field(canvas, dots.map(([t, ms]) => [t, ms]), FROM, TO, [{ at: 0, name: 'gets slow' }, { at: fired, name: 'alert' }, { at: over, name: 'resolved' }], o)
+    made.at(latest.current)
+    return made
+  })
+  const latest = useRef(at)
+  latest.current = at
+  const flat = solid.depth === 'flat'
+  useEffect(() => solid.space.current?.at(at), [at, solid.depth])
   const paint = useCallback(() => {
     const cv = canvas.current, g = cv?.getContext('2d')
     if (!cv || !g) return
@@ -42,8 +53,8 @@ export function Replay() {
     for (const t of [0, fired, over]) if (at >= t) g.fillRect(x(t), 0, 1, h)
     if (at < TO) g.fillRect(x(at), 0, 2, h)
   }, [at, dots, fired, over])
-  useEffect(paint, [paint])
-  useEffect(() => { const size = new ResizeObserver(paint); size.observe(canvas.current!); return () => size.disconnect() }, [paint])
+  useEffect(paint, [paint, flat])
+  useEffect(() => { const size = new ResizeObserver(paint); if (canvas.current) size.observe(canvas.current); return () => size.disconnect() }, [paint, flat])
 
   useEffect(() => {
     if (!on) return
@@ -72,20 +83,21 @@ export function Replay() {
     <section className="replay" id="incident" data-part="An incident" aria-labelledby="replay-title">
       <header>
         <h2 id="replay-title">Then watch it happen.</h2>
-        <p className="lede">{dots.length.toLocaleString('en')} checkouts of the demo shop, recorded while its payment service was made slow and repaired again. One dot is one checkout, at the moment it was finished.</p>
+        <p className="lede">{dots.length.toLocaleString('en')} checkouts of the demo shop, recorded while its payment service was made slow and repaired again. One needle is one checkout. It stands at the moment it was finished, and it is as high as the time it took.</p>
       </header>
-      <div className="replay-body" ref={box}>
+      <div className="replay-body" ref={box} data-flat={flat || undefined}>
         <div className="replay-now" data-hot={at >= 0 && at < over}>
           <h3>{state[0]}</h3>
           <p>{glue(state[1]!)}</p>
           <b className="num">{p95 ? dur(p95) : '-'}</b>
           <p className="hint">95 of 100 checkouts were faster, last {WINDOW / 1000} s</p>
         </div>
-        <div className="replay-plot">
+        {!flat && <Space of={solid} count={6} className="needles" label={`A field of ${dots.length} needles, one for each checkout. They are about 160 ms high, then 5 to 10 seconds for about a minute, then 160 ms again.`} onPointerMove={(e) => { if (e.pointerType !== 'mouse') return; const [px, py, w, h] = spot(e); solid.space.current?.pointer((px / w) * 2 - 1, 1 - (py / h) * 2) }} />}
+        {flat && <div className="replay-plot">
           <canvas ref={canvas} role="img" aria-label={`Duration of every checkout over ${Math.round((TO - FROM) / 60_000)} minutes. They take about 160 ms, then 5 to 10 seconds for about a minute, then 160 ms again.`} />
           {LINES.map(([v, name]) => <span key={v} className="num" style={{ bottom: `${(100 * (Math.log10(v) - LOW)) / (HIGH - LOW)}%` }}>{name}</span>)}
           {([[0, 'gets slow'], [fired, 'alert'], [over, 'resolved']] as const).map(([t, name]) => at >= t && <em key={name} style={{ left: place(t) }} data-name={name}>{name}</em>)}
-        </div>
+        </div>}
         <div className="replay-do">
           <button type="button" className="btn" onClick={() => { touched.current = true; if (at >= TO) setAt(FROM); setOn(!on) }}>{on ? 'Pause' : at >= TO ? 'Play again' : 'Play'}</button>
           <input type="range" aria-label="Moment of the incident" min={FROM} max={TO} step={1000} value={at} aria-valuetext={`${clock(at)} minutes since the first slow checkout. ${state[0]}.`} onChange={(e) => { touched.current = true; setOn(false); setAt(Number(e.target.value)) }} />

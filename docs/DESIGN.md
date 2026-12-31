@@ -50,9 +50,13 @@ Defined in `web/styles/tokens.css`. The site imports that file.
 
 **Everything was recorded** by `site/scripts/record.py` from the demo shop: both requests, 1,845 checkouts of one incident, and the ranking that came with its alert. The site says that traffic and faults are generated.
 
-The scene loads after the text, pauses when hidden, and lowers its resolution if frames take too long. Without WebGL a still image takes its place. There are no model files.
+**Below it, three more things to touch or watch.** The same checkout lies as 24 bars on a stepped bench, and one of them can be pulled longer. The incident is a field of 1,845 needles, one for each checkout and as high as it took, so the slowdown rises like a wall. The picture of the dashboard falls into place in rows, each a little later than the one above, like the spans of a request.
+
+The scenes load after the text, pause when hidden, and lower their resolution if frames take too long. Without WebGL a flat picture or a chart takes their place. With reduced motion they stand still. There are no model files.
 
 ## Dashboard
+
+All 3D pictures of both interfaces share `web/lib/solid/`: one instanced bar with rounded edges, one stage that stops drawing when nothing moves, and one function that fits the camera to the content. three.js is loaded only by the pages that need it. The names over a picture are HTML. On the map they are buttons, so it works by keyboard. The other pictures repeat what the rows below them say, so nobody has to use them. Without WebGL the map is drawn flat, and the other two are left out.
 
 | Group | Pages |
 |---|---|
@@ -67,9 +71,11 @@ The scene loads after the text, pauses when hidden, and lowers its resolution if
 
 ![Overview](images/overview.png)
 
-**The overview says what is wrong in a sentence.** Below it, all services stand on one time axis, so a slowdown that spreads can be seen as a shape.
+**The overview says what is wrong in a sentence.** Below it, all services stand behind each other on one floor of time, so a slowdown that spreads can be seen as a shape. The rows under that landscape hold the same bars with their numbers, and both follow the same pointer.
 
 **The waterfall answers three questions.** What did the request wait for: orange, or only those rows. What happened when: a ride through it, with its log lines pinned to the axis. What would help: a slider in the panel shows how long the request would have taken if one span had been shorter.
+
+**Above the rows, the request is a small city.** Every service has a lane, every span is a slab as long as it took, and the orange line runs over the slabs that the request waited for. It turns by dragging, shares the chosen span and the playback with the rows, and can be put away with one button. The choice is remembered.
 
 ![Trace waterfall](images/trace.png)
 
@@ -77,7 +83,7 @@ The scene loads after the text, pauses when hidden, and lowers its resolution if
 
 ![Alert](images/alert.png)
 
-**Slow calls look slow on the map.** A mark takes as long to cross an edge as the median call, slowed down 20 times.
+**Slow calls look slow on the map.** The services are blocks on a table, higher with more requests. A mark takes as long to cross an edge as the median call, slowed down 20 times.
 
 ![Service map](images/map.png)
 
@@ -93,4 +99,4 @@ Below 960 px the navigation moves into a drawer, and the panel of the waterfall 
 
 ## Checks
 
-`npm run check` in `web/` needs a running demo after its first incident. It opens 40 views at 11 sizes, applies the WCAG 2.2 AA rules of axe in both themes and on a phone, and carries out 23 tasks. `npm run check` in `site/` does the same for its three pages. Neither replaces a test with a screen reader, which has not been done. Only Chromium was used.
+`npm run check` in `web/` needs a running demo after its first incident. It opens 40 views at 11 sizes, applies the WCAG 2.2 AA rules of axe in both themes and on a phone, and carries out 25 tasks. `npm run check` in `site/` does the same for its three pages. Neither replaces a test with a screen reader, which has not been done. Only Chromium was used.

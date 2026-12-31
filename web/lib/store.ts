@@ -12,6 +12,8 @@ const START = {
   /** Width in px of the panel next to the waterfall. */
   dock: 380,
   nameWidth: 300,
+  /** Whether a request is also shown in 3D over its rows. */
+  solid: true,
 }
 type Key = keyof typeof START
 export const PREFIX = 'traceflow.'

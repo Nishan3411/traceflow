@@ -3,6 +3,7 @@
 import Link from 'next/link'
 import { Lanes } from '@/components/lanes'
 import { PathStrip } from '@/components/path'
+import { Skyline } from '@/components/skyline'
 import { Setup } from '@/components/setup'
 import { traceHref } from '@/components/tracelist'
 import { Empty, Load, Panel, Service, SeverityTag } from '@/components/ui'
@@ -27,6 +28,7 @@ export default function Page() {
         return (
           <div className="stack">
             <State alerts={inside} services={d.services} live={q.to === undefined} />
+            <Skyline services={d.services} range={d} alerts={inside} />
             <Lanes services={d.services} range={d} alerts={inside} />
             <div className="two wide">
               <Panel title="Slowest requests" hint="Each bar is one request from start to end. Orange is the longest wait." actions={<Link href={`/traces/${query({ sort: 'slowest' })}`}>All traces</Link>}>

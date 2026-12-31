@@ -11,6 +11,12 @@ import { Service } from './ui'
 
 const H = 48
 
+/** Whether an alert of this service was open during the step that begins at t. */
+export const alarmed = (alerts: Alert[], service: string, step: number) => {
+  const mine = alerts.filter((a) => a.service === service && a.state !== 'pending')
+  return (t: number) => mine.some((a) => t + step > a.onset_ns / 1e6 && (!a.resolved_ns || t < a.resolved_ns / 1e6))
+}
+
 /** Every service on the same time axis. The height is p95, each to its own scale; orange marks the time of an alert. The line below is red where requests failed. */
 export function Lanes({ services, range, alerts }: { services: Red[]; range: Range; alerts: Alert[] }) {
   const [ref, w] = useWidth()
@@ -32,7 +38,7 @@ export function Lanes({ services, range, alerts }: { services: Red[]; range: Ran
       {services.map((s) => {
         const pts = s.spark ?? [], top = Math.max(...pts.map((p) => p.p95), 0.001)
         const mine = alerts.filter((a) => a.service === s.service && a.state !== 'pending')
-        const hot = (t: number) => mine.some((a) => t + range.step > a.onset_ns / 1e6 && (!a.resolved_ns || t < a.resolved_ns / 1e6))
+        const hot = alarmed(alerts, s.service, range.step)
         const at = mark === null ? undefined : pts.find((p) => Math.floor((p.t - range.from) / range.step + 0.5) === mark)
         return (
           <div className="lane" role="row" key={s.service}>

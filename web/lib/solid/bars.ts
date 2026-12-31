@@ -56,7 +56,7 @@ export function bars(n: number, material: THREE.Material, { bevel = 0.04, segmen
   return {
     mesh, mid, half, tint, uniforms: all,
     set(i, x, y, z, hx, hy, hz) { mid.setXYZ(i, x, y, z); half.setXYZ(i, hx, hy, hz) },
-    sent() { mid.needsUpdate = half.needsUpdate = true },
+    sent() { mid.needsUpdate = half.needsUpdate = tint.needsUpdate = true },
     dispose() { geometry.dispose(); material.dispose(); depth?.dispose() },
   }
 }

@@ -131,3 +131,11 @@ dialog.small { width: min(440px, calc(100vw - 24px)); }
   .menu button { height: 44px; }
   .chart-head { flex-wrap: wrap; }
 }
+
+/* A 3D scene, with names that the page draws over it */
+.space { position: relative; min-width: 0; }
+.space > canvas { display: block; width: 100%; height: 100%; opacity: 0; transition: opacity 500ms; touch-action: pan-y; }
+.space[data-depth="deep"] > canvas { opacity: 1; }
+.space-names { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.space-names span { position: absolute; left: 0; top: 0; visibility: hidden; white-space: nowrap; font: 450 0.75rem/1rem var(--sans); color: var(--ink-2); }
+.space-names span[data-tone]:not([data-tone=""]) { visibility: visible; }

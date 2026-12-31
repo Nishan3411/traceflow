@@ -24,6 +24,22 @@ main .btn.quiet { padding: 0 0.75rem; }
 .page-trace b[data-on] { background: var(--wait-fill); }
 .page-trace i { position: absolute; top: -1px; bottom: 1px; width: 1px; background: var(--ink); }
 
+/* The bench and the field */
+.bench { height: min(44rem, 82vh); margin: 0 calc(var(--edge) * -1); }
+.bench > canvas { cursor: default; } .bench:has([data-grip]) > canvas { cursor: ew-resize; }
+.bench .space-names span { font-size: 0.875rem; margin: -0.5rem 0 0 -0.5rem; } .bench .space-names :is([data-tone="row"], [data-tone="dim"], [data-tone="on"]) { translate: -100% 0; } .bench [data-tone="row"] { color: var(--ink); } .bench [data-tone="on"], .bench [data-tone="over"] { color: var(--wait); font-weight: 650; }
+.bench [data-tone="tick"], .needles [data-tone="tick"] { font-family: var(--mono); translate: -50% 0; }
+.bench .space-names [data-tone="grip"] { margin: -0.9rem 0 0 0.6rem; padding: 0.35rem 0.7rem; background: var(--wait-fill); color: var(--on-wait); font-weight: 600; } .bench [data-tone="grip"]::before { content: "\2194"; margin-right: 0.4rem; }
+.bench-say { position: absolute; right: var(--edge); top: 0.5rem; color: var(--ink-2); pointer-events: none; }
+.replay-body:not([data-flat]) { grid-template-columns: minmax(0, 1fr); position: relative; } .replay-body:not([data-flat]) .replay-now { position: absolute; z-index: 2; left: 0; top: 0; width: 17rem; pointer-events: none; } .replay-body:not([data-flat]) .replay-do { grid-column: 1; }
+.needles { height: min(40rem, 74vh); margin: 0 calc(var(--edge) * -1); } .needles .space-names [data-tone="on"] { translate: 0.5rem 0; font-size: 1.0625rem; font-weight: 600; color: var(--ink); }
+@media (min-width: 761px) { .needles::before { content: ""; position: absolute; z-index: 1; inset: 0 auto 0 0; width: 30rem; background: linear-gradient(90deg, var(--page) 45%, transparent); pointer-events: none; } }
+/* The app falls into place, one row after the other */
+.slats { --p: 0; height: 170vh; margin-top: -2vh; } .slats-stage { position: sticky; top: max(5rem, calc(50vh - 32vw)); perspective: 1700px; perspective-origin: 50% 30%; }
+.slats-app { position: relative; width: min(100%, calc((100vh - 7rem) * 1.6)); aspect-ratio: 1.6; margin: 0 auto; transform-style: preserve-3d; }
+.slats-app > i { --q: clamp(0, calc((var(--p) - var(--from)) / 0.28), 1); position: absolute; left: 0; width: 100%; overflow: hidden; transform-origin: 0 50%; transform: translate3d(calc((1 - var(--q)) * (6% + var(--from) * 70%)), 0, calc((1 - var(--q)) * 520px)) rotateX(calc((1 - var(--q)) * -84deg)); opacity: calc(var(--q) * 4); border-left: calc((1 - var(--q)) * 14px) solid var(--wait-fill); }
+.slats-app img { position: absolute; left: 0; width: 100%; height: auto; border: 0; }
+
 /* The ride */
 .story { position: relative; margin-top: calc(var(--bar-h) * -1); }
 .stage { position: sticky; top: 0; height: 100vh; height: 100svh; overflow: hidden; background: var(--page); }
@@ -119,7 +135,7 @@ main input[type="range"] { width: 100%; height: 2.75rem; accent-color: var(--wai
 .replay-why :is(td, tbody th) { height: 2.4rem; padding-block: 0; font-size: 1rem; color: var(--ink); font-weight: 400; } .replay-why td:last-child { width: 36%; }
 .replay-why td i { display: inline-block; height: 0.8rem; background: var(--wait-fill); vertical-align: middle; margin-right: 0.6rem; transition: width 0.6s var(--ease); }
 
-.app-part img { display: block; width: 100%; height: auto; border: 1px solid var(--line-strong); }
+.app-part { overflow-x: clip; } .app-part .slats-app { outline: 1px solid var(--line); }
 .app-part dl { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 4rem; margin-top: 2.5rem; }
 .app-part dl > div { display: grid; grid-template-columns: 11rem minmax(0, 1fr); gap: 1rem; padding: 0.8rem 0; border-top: 1px solid var(--line); } .app-part dt { font-weight: 600; } .app-part dd { color: var(--ink-2); }
 .start-body { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 2rem 4rem; align-items: start; }
@@ -155,3 +171,6 @@ main pre { padding: 1.25rem 1.4rem; background: var(--surface); border-left: 4px
 }
 @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
 .average { padding: 1.25rem 1.4rem 1.4rem; background: var(--surface); display: grid; gap: 1.1rem; } .average svg { width: 100%; height: 5rem; } .average-set { font-weight: 500; } .average select { height: 2.75rem; margin: 0 0.35rem; }
+
+@media (max-width: 760px) { .bench { height: 30rem; } .needles { height: 27rem; } .replay-body:not([data-flat]) .replay-now { position: static; } .slats { height: auto; margin: 0; } .slats-stage { position: static; } .bench-say { left: var(--edge); right: auto; } }
+@media (prefers-reduced-motion: reduce) { .slats { --p: 2 !important; height: auto; } .slats-stage { position: static; } }

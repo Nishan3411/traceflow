@@ -8,7 +8,7 @@ import { chromium } from '@playwright/test'
 const base = process.env.BASE ?? 'http://127.0.0.1:7400'
 const problems = []
 const sizes = [[1920, 1080], [1728, 1117], [1512, 982], [1440, 900], [1366, 768], [1280, 800], [1024, 768], [768, 1024], [430, 932], [390, 844], [375, 812]]
-const browser = await chromium.launch({ executablePath: process.env.CHROMIUM || undefined })
+const browser = await chromium.launch({ executablePath: process.env.CHROMIUM || undefined, args: process.platform === 'darwin' ? ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist'] : ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] })
 const door = await browser.newContext()
 const signed = await door.request.post(`${base}/api/v1/login`, { data: { user: process.env.TF_USER ?? 'admin', password: process.env.PASSWORD ?? '' } })
 if (!signed.ok()) throw new Error('Give the password of the user admin in PASSWORD.')
@@ -81,6 +81,20 @@ const waterfall = async () => {
     await has(p, 'span=')
     await axe(p, 'an open span')
   })
+  await step('trace: the 3D view shares the chosen span, turns, and can be put away', async () => {
+    await p.locator('.request-space[data-depth="deep"]').waitFor()
+    await p.locator('.request-space .space-names [data-tone="on"]', { hasText: 'authorize card' }).waitFor()
+    const box = await p.locator('.request-space canvas').boundingBox()
+    await p.mouse.move(box.x + box.width / 2, box.y + 60)
+    await p.mouse.down()
+    await p.mouse.move(box.x + box.width / 2 + 90, box.y + 80, { steps: 4 })
+    await p.mouse.up()
+    await p.getByRole('button', { name: 'Turn back' }).click()
+    await p.getByRole('button', { name: '3D', exact: true }).click()
+    await p.locator('.request-space').waitFor({ state: 'detached' })
+    await p.getByRole('button', { name: '3D', exact: true }).click()
+    await p.locator('.request-space[data-depth="deep"]').waitFor()
+  })
   await step('trace: what if the slow span had been short', async () => {
     const before = await p.locator('.whatif p b').innerText()
     await p.getByLabel('Duration of this span').fill('0')
@@ -109,7 +123,7 @@ const waterfall = async () => {
     await p.waitForFunction((n) => document.querySelectorAll('.wf-row').length <= n && document.querySelectorAll('.wf-row .cp').length >= document.querySelectorAll('.wf-row').length, all)
   })
   await step('trace: ride through the request', async () => {
-    await p.getByLabel('Pace of the playback').selectOption('1')
+    await p.getByLabel('Pace of the playback').selectOption('0.1')
     await p.getByRole('button', { name: 'Play the request' }).click()
     await p.locator('.wf-now', { hasText: 'authorize card' }).waitFor()
     await p.locator('.wf-row[data-later]').first().waitFor()
@@ -141,6 +155,19 @@ const period = async () => {
     expect((await label()) === words, 'the period changed with the page')
     await p.getByRole('button', { name: 'Live', exact: true }).click()
     await p.waitForFunction(() => document.querySelector('.strip').dataset.live === 'true')
+  })
+  await step('overview: the landscape names the moment under the pointer', async () => {
+    await p.goto(base)
+    await settle(p)
+    await p.locator('.skyline[data-depth="deep"]').waitFor()
+    await p.evaluate(() => scrollTo(0, 0))
+    const box = await p.locator('.skyline canvas').boundingBox()
+    let found = false
+    for (let i = 0; i < 60 && !found; i++) {
+      await p.mouse.move(box.x + box.width * (0.98 - (i % 12) * 0.03), box.y + box.height * (0.35 + Math.floor(i / 12) * 0.1))
+      found = await p.locator('.skyline .tip').isVisible()
+    }
+    expect(found, 'no bar was found')
   })
   await step('period: by keyboard and played back', async () => {
     await p.getByRole('slider', { name: 'Shown period' }).focus()

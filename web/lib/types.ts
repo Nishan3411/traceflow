@@ -1,5 +1,7 @@
 export type Point = { t: number; count: number; rate: number; error_rate: number; p50: number; p95: number; p99: number; exemplar?: string }
 export type Red = { service: string; op?: string; count: number; rate: number; errors: number; error_rate: number; p50: number; p95: number; p99: number; max: number; exemplar?: string; spark?: Point[] }
+export type MapNode = Red & { kind: 'service' | 'database' | 'external' }
+export type MapEdge = Red & { target: string; protocol: string }
 export type Range = { from: number; to: number; step: number }
 export type TraceSummary = { trace_id: string; start_ns: number; duration_ns: number; root_service: string; root_op: string; spans: number; errors: number; services: string[]; complete: boolean }
 export type Contribution = { service: string; op?: string; kind?: string; baseline_ms: number; current_ms: number; delta_ms: number; share: number; separation: number; calls_baseline: number; calls_current: number; error_rate_baseline: number; error_rate_current: number; evidence?: string[] }

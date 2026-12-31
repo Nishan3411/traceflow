@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { bars, sign } from './bars'
+import { bars, sign } from '@/lib/solid/bars'
 import { LANE, MS, legAt, world, type Recorded } from './world'
 
 export interface Label { text: string; x: number; y: number; show: number; tone: 'lane' | 'row' | 'hot' | 'over' | 'time'; side: -1 | 0 | 1 }

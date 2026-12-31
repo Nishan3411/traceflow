@@ -4,6 +4,7 @@ import { Database, Globe, X } from 'lucide-react'
 import Link from 'next/link'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { useMemo } from 'react'
+import { Solid } from '@/components/solidmap'
 import { Setup } from '@/components/setup'
 import { ErrorRate, Head, Load, Panel, Service, Stats, Table } from '@/components/ui'
 import { query, useApi } from '@/lib/api'
@@ -12,10 +13,10 @@ import { dur, pct, rate } from '@/lib/format'
 import { layered } from '@/lib/layout'
 import { useStored } from '@/lib/store'
 import { useTime } from '@/lib/time'
-import type { Red } from '@/lib/types'
+import type { MapEdge as Edge, MapNode as Node } from '@/lib/types'
 
-type Node = Red & { kind: 'service' | 'database' | 'external' }
-type Edge = Red & { target: string; protocol: string }
+
+
 
 const W = 178, H = 58, GX = 104, GY = 28
 
@@ -36,7 +37,7 @@ export default function Page() {
           return (
             <div className="stack">
               <div className="map-split" data-open={!!on}>
-                <Graph nodes={d.nodes} edges={d.edges} focus={on?.service ?? null} setFocus={setFocus} />
+                <Solid nodes={d.nodes} edges={d.edges} focus={on?.service ?? null} setFocus={setFocus} flat={<Graph nodes={d.nodes} edges={d.edges} focus={on?.service ?? null} setFocus={setFocus} />} />
                 {on && <aside className="dock" aria-label={`About ${on.service}`}>
                   <header><div><h2>{on.service}</h2><span className="hint">{on.kind}</span></div><button className="btn quiet icon" aria-label="Close" onClick={() => setFocus(null)}><X size={18} /></button></header>
                   <div className="dock-in">

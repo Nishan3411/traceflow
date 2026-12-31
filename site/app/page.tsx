@@ -1,6 +1,7 @@
 import Link from 'next/link'
 import { Replay } from '~/components/replay'
-import { BASE, REPO } from '~/components/repo'
+import { REPO } from '~/components/repo'
+import { Slats } from '~/components/slats'
 import { Slowdown } from '~/components/slowdown'
 import { Story } from '~/components/story'
 import { fact, normal, slow } from '~/lib/data'
@@ -27,7 +28,7 @@ export default function Home() {
           <h2 id="app-title">Every request keeps its story.</h2>
           <p className="lede">The dashboard is part of the program. Nothing to set up, and no second system to look after.</p>
         </header>
-        <img src={`${BASE}/app.webp`} width={1600} height={1000} loading="lazy" alt="The waterfall of a slow checkout in the app. One long orange bar, authorize card in payment, fills the time that all other bars wait for. A panel shows what would happen if it were faster." />
+        <Slats alt="The waterfall of a slow checkout in the app. One long orange bar, authorize card in payment, fills the time that all other bars wait for. A panel shows what would happen if it were faster." />
         <dl>{PAGES.map(([name, what]) => <div key={name}><dt>{name}</dt><dd>{what}</dd></div>)}</dl>
       </section>
       <section className="start" id="docs" data-part="Install" aria-labelledby="start-title">

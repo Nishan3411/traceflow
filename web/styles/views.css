@@ -11,6 +11,28 @@
 .state .row { margin-top: 4px; gap: var(--s3); }
 .state[data-open] h1 { color: var(--wait); }
 
+/* 3D pictures */
+.space-names [data-tone="lane"] { translate: -100% -50%; padding-right: 8px; }
+.space-names [data-tone="over"] { translate: 0 -100%; color: var(--ink); text-shadow: 0 0 4px var(--page), 0 0 4px var(--page); }
+.space-names [data-tone="tick"] { translate: -50% 0; font: 400 var(--t-xs)/1rem var(--mono); }
+.space-names :is([data-tone="on"], [data-tone="hot"]) { color: var(--ink); font-weight: 550; }
+.request-space .space-names :is([data-tone="on"], [data-tone="hot"]) { translate: -50% -100%; max-width: min(60ch, 80%); overflow: hidden; text-overflow: ellipsis; padding: 3px 9px; background: var(--raised); border: 1px solid var(--line-strong); border-radius: var(--radius); }
+.request-space .space-names [data-tone="hot"] { background: var(--wait-fill); border-color: transparent; color: var(--on-wait); }
+.skyline { aspect-ratio: 3.5; max-height: 340px; }
+.skyline .space-names [data-tone="on"] { translate: -100% -50%; padding-right: 8px; }
+.request-space { height: clamp(250px, 38vh, 380px); }
+.request-space canvas { cursor: grab; }
+.request-space canvas:active { cursor: grabbing !important; }
+.space-back { position: absolute; right: 0; top: 8px; }
+.space-note { position: absolute; left: 0; bottom: 4px; }
+/* A page comes up part by part. */
+@media (prefers-reduced-motion: no-preference) {
+  .stack > * { animation: arrive 420ms var(--ease) backwards; }
+  .stack > :nth-child(2) { animation-delay: 60ms; }
+  .stack > :nth-child(n + 3) { animation-delay: 120ms; }
+}
+@keyframes arrive { from { opacity: 0; transform: translateY(14px); } }
+
 /* Lanes */
 .lane { display: grid; grid-template-columns: 128px minmax(0, 1fr) 84px 76px 76px 64px; gap: 14px; align-items: end; border-bottom: 1px solid var(--line); padding-top: 6px; }
 .lane > span:not(.lane-plot) { padding-bottom: 9px; }
@@ -130,14 +152,24 @@
 .map-split { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s5); }
 .map-split[data-open="true"] { grid-template-columns: minmax(0, 1fr) 300px; }
 .map svg[role="group"] { display: block; margin: 10px auto; }
-.map-node { cursor: pointer; outline: none; }
-.map-node .box { fill: var(--surface); stroke: var(--line-strong); }
-.map-node .box[data-kind="database"], .map-node .box[data-kind="external"] { stroke-dasharray: 4 3; }
-.map-node .name { font: 500 13px var(--sans); fill: var(--ink); }
-.map-node svg { color: var(--ink-2); }
-.map-node:hover .box { fill: var(--hover); }
-.map-node[aria-pressed="true"] .box { stroke: var(--ink); stroke-width: 2; }
-.map-node:focus-visible .box { stroke: var(--info); stroke-width: 2.5; }
+g.map-node { cursor: pointer; outline: none; }
+g.map-node .box { fill: var(--surface); stroke: var(--line-strong); }
+g.map-node .box[data-kind="database"], g.map-node .box[data-kind="external"] { stroke-dasharray: 4 3; }
+g.map-node .name { font: 500 13px var(--sans); fill: var(--ink); }
+g.map-node svg { color: var(--ink-2); }
+g.map-node:hover .box { fill: var(--hover); }
+g.map-node[aria-pressed="true"] .box { stroke: var(--ink); stroke-width: 2; }
+g.map-node:focus-visible .box { stroke: var(--info); stroke-width: 2.5; }
+.map-space { margin: 6px auto; max-height: 620px; width: 100%; }
+.map-names { position: absolute; inset: 0; overflow: hidden; pointer-events: none; opacity: 0; transition: opacity 500ms 300ms; }
+[data-depth="deep"] .map-names { opacity: 1; }
+button.map-node { position: absolute; left: 0; top: 0; display: grid; justify-items: center; padding: 3px 9px; pointer-events: auto; line-height: 1.3; border-radius: var(--radius); background: none; color: var(--ink); text-shadow: 0 0 5px var(--page), 0 0 5px var(--page), 0 0 9px var(--page); }
+.map-node b { font: 550 var(--t-s)/1.35 var(--sans); white-space: nowrap; }
+.map-node span { font: 400 var(--t-xs)/1.35 var(--mono); color: var(--ink-2); white-space: nowrap; }
+.map-node[data-bad] span { color: var(--bad); }
+button.map-node:hover { background: var(--hover); }
+button.map-node[aria-pressed="true"] { background: var(--ink); color: var(--page); text-shadow: none; }
+button.map-node[aria-pressed="true"] span { color: inherit; }
 .go { offset-rotate: auto; animation: go linear infinite both; }
 @keyframes go { 0% { offset-distance: 0; opacity: 1; } 78% { opacity: 1; } 96% { offset-distance: 100%; opacity: 1; } 97%, 100% { offset-distance: 100%; opacity: 0; } }
 [data-still] .go { display: none; }

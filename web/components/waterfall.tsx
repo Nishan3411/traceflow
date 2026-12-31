@@ -1,6 +1,6 @@
 'use client'
 
-import { ChevronDown, ChevronRight, CircleAlert, Maximize2, Minus, Pause, Play, Plus, X } from 'lucide-react'
+import { Box, ChevronDown, ChevronRight, CircleAlert, Maximize2, Minus, Pause, Play, Plus, X } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useServiceColor } from '@/lib/colors'
 import { retime } from '@/lib/critical'
@@ -9,6 +9,7 @@ import { useStored } from '@/lib/store'
 import { matches, waitingFor } from '@/lib/trace'
 import type { LogRow, Trace, TraceSpan } from '@/lib/types'
 import { useWidth } from './charts'
+import { RequestSpace } from './requestspace'
 import { Attributes, CopyButton, Resizer, Service } from './ui'
 
 const PAGE = 400
@@ -25,6 +26,7 @@ export function Waterfall({ trace, logs, picked, onPick }: { trace: Trace; logs:
   const [view, setView] = useState<View>([0, total])
   const [names, setNames] = useStored('nameWidth')
   const [dock, setDock] = useStored('dock')
+  const [solid, setSolid] = useStored('solid')
   const list = useRef<HTMLDivElement>(null)
 
   const critical = useMemo(() => {
@@ -109,12 +111,14 @@ export function Waterfall({ trace, logs, picked, onPick }: { trace: Trace; logs:
           {found && <span className="hint" role="status">{found.size} of {trace.spans.length}</span>}
           <button className="btn" aria-pressed={only} onClick={() => setOnly(!only)}><i className="wait-key" aria-hidden="true" />Only what it waited for</button>
           <span className="wf-gap" />
+          <button className="btn icon" aria-label="3D" title={solid ? 'Hide the 3D view' : 'Show in 3D'} aria-pressed={solid} onClick={() => setSolid(!solid)}><Box size={17} /></button>
           <button className="btn icon" aria-label={on ? 'Pause the request' : 'Play the request'} title={on ? 'Pause' : 'Play this request'} onClick={ride}>{on ? <Pause size={17} /> : <Play size={17} />}</button>
           <select aria-label="Pace of the playback" value={pace} onChange={(e) => setPace(Number(e.target.value))}>{PACE.map(([v, n]) => <option key={v} value={v}>{n}</option>)}</select>
           <button className="btn quiet icon" aria-label="Zoom in" onClick={() => zoom(0.5)}><Plus size={17} /></button>
           <button className="btn quiet icon" aria-label="Zoom out" disabled={whole} onClick={() => zoom(2)}><Minus size={17} /></button>
           <button className="btn quiet icon" aria-label="Show the whole request" disabled={whole} onClick={() => setView([0, total])}><Maximize2 size={16} /></button>
         </div>
+        {solid && <RequestSpace trace={trace} at={at} picked={picked} onPick={onPick} />}
         <Minimap trace={trace} view={view} setView={setView} at={at} logs={[...pins.values()].flat()} />
         {at !== null && (
           <p className="wf-now"><b className="num">{dur(at)}</b>{at >= total ? 'The request is done.' : now ? <>waiting for <Service name={now.service} link={false} /> {now.db_statement ?? now.name}</> : 'between two spans'}<button className="btn quiet tiny" onClick={() => { setOn(false); setAt(null) }}>End playback</button></p>
