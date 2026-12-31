@@ -118,3 +118,19 @@ func BenchmarkAdd(b *testing.B) {
 		s.Add(float64(i%1000) + 1)
 	}
 }
+
+func TestBucketsHoldEveryValue(t *testing.T) {
+	s := New()
+	for _, v := range []float64{0, 3, 3, 250, 7400} {
+		s.Add(v)
+	}
+	b := s.Buckets()
+	if len(b) != 4 || b[0] != [2]float64{0, 1} || b[1][1] != 2 {
+		t.Fatal(b)
+	}
+	for i, want := range []float64{0, 3, 250, 7400} {
+		if math.Abs(b[i][0]-want) > Alpha*want+1e-9 {
+			t.Fatalf("%v is not near %v", b[i][0], want)
+		}
+	}
+}

@@ -255,9 +255,17 @@ func (e *Engine) explain(ctx context.Context, a *control.Alert, now time.Time) {
 		}
 	}
 	// A bucket of distance keeps the first slow requests out of the baseline.
-	res, err := rootcause.Analyze(ctx, e.st, rootcause.Request{Service: a.Service, Op: a.Op,
-		Current:  rootcause.Window{From: a.OnsetNS, To: now.UnixNano()},
-		Baseline: rootcause.Window{From: a.OnsetNS - int64(e.opt.Baseline), To: a.OnsetNS - e.st.BucketNS()}})
+	base := rootcause.Window{From: a.OnsetNS - int64(e.opt.Baseline), To: a.OnsetNS - e.st.BucketNS()}
+	var earlier []rootcause.Window
+	times, err := e.db.AlertTimes(base.From, base.To)
+	for _, w := range times {
+		earlier = append(earlier, rootcause.Window{From: w[0], To: w[1]})
+	}
+	var res *rootcause.Result
+	if err == nil {
+		res, err = rootcause.Analyze(ctx, e.st, rootcause.Request{Service: a.Service, Op: a.Op,
+			Current: rootcause.Window{From: a.OnsetNS, To: now.UnixNano()}, Baseline: base, Exclude: earlier})
+	}
 	if err != nil {
 		e.log.Warn("root-cause analysis", "alert", a.ID, "error", err)
 		return

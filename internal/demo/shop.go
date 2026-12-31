@@ -255,7 +255,11 @@ func (s *shop) reserve(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	var o order
 	json.NewDecoder(r.Body).Decode(&o)
-	s.work(ctx, "pick warehouse", 26)
+	pick := 26.
+	if s.fault.Load() {
+		pick = 520
+	}
+	s.work(ctx, "pick warehouse", pick)
 	if _, err := s.db.ExecContext(ctx, "UPDATE stock SET available = available - 1 WHERE sku = ?", o.SKU); err != nil {
 		traceflow.CaptureError(ctx, err)
 		http.Error(w, "database error", http.StatusInternalServerError)
@@ -276,6 +280,15 @@ func (s *shop) charge(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-func (s *shop) email(_ http.ResponseWriter, r *http.Request) {
+func (s *shop) email(w http.ResponseWriter, r *http.Request) {
 	s.work(r.Context(), "render template", 13)
+	if s.fault.Load() && rand.Float64() < .4 {
+		traceflow.CaptureError(r.Context(), &relayError{})
+		s.log.ErrorContext(r.Context(), "confirmation not sent")
+		http.Error(w, "mail relay unavailable", http.StatusBadGateway)
+	}
 }
+
+type relayError struct{}
+
+func (*relayError) Error() string { return "mail relay refused the connection" }

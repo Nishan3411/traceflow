@@ -109,6 +109,19 @@ downgrades: to go back, restore the backup with the old binary. Exporters retry
 while the server is down, but not for long (the Go SDK gives up after a minute by
 default), and then drop data.
 
+## The public site
+
+`site/` is separate from the program and optional. It shares
+components with the dashboard, so run `npm ci` in both `web` and `site`. Then
+`npm run build` in `site` writes static files to `site/out`, which any web server or static host
+can serve. For a path below the domain, such as GitHub Pages, set
+`SITE_BASE=/traceflow` for the build. It has not been deployed so far.
+
+Its data was recorded from the demo. After a change of the analysis, start the
+demo, wait until the first incident is over and run
+`TRACEFLOW_PASSWORD=... python3 site/scripts/record.py http://127.0.0.1:7400 1`,
+where 1 is the number of the alert.
+
 ## Before real use
 
 This is a portfolio project. It has not been audited or run under production

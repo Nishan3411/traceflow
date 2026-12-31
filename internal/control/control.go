@@ -46,6 +46,8 @@ CREATE TABLE outbox (
   attempts INTEGER NOT NULL DEFAULT 0, next_at INTEGER NOT NULL, state TEXT NOT NULL DEFAULT 'queued', error TEXT NOT NULL DEFAULT '', updated INTEGER NOT NULL
 );
 CREATE INDEX outbox_state ON outbox(state, next_at);
+`, `
+CREATE TABLE dashboards (id INTEGER PRIMARY KEY, name TEXT NOT NULL, body TEXT NOT NULL, updated INTEGER NOT NULL);
 `}
 
 type DB struct {

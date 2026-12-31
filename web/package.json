@@ -7,17 +7,20 @@
     "dev": "next dev -H 127.0.0.1 -p 7445",
     "build": "next build",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run --maxWorkers=2"
+    "test": "vitest run --maxWorkers=2",
+    "check": "node scripts/check.mjs"
   },
   "dependencies": {
-    "@fontsource/ibm-plex-mono": "6.0.1",
-    "@fontsource/ibm-plex-sans": "6.0.1",
+    "@fontsource-variable/geist-mono": "6.0.1",
+    "@fontsource-variable/inter": "6.0.1",
     "lucide-react": "1.96.0",
     "next": "16.5.3",
     "react": "19.3.1",
     "react-dom": "19.3.1"
   },
   "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
+    "@playwright/test": "1.66.1",
     "@types/node": "26.6.12",
     "@types/react": "19.3.4",
     "@types/react-dom": "19.3.0",

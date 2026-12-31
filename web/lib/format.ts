@@ -51,9 +51,19 @@ export function unit(v: number, u: string): string {
   return `${num(v)}${u && !u.startsWith('{') ? ` ${u}` : ''}`
 }
 
-const clock = new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit', second: '2-digit' })
-const short = new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit' })
-const day = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short' })
+const formats = (timeZone?: string) => ({
+  clock: new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit', second: '2-digit', timeZone }),
+  short: new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit', timeZone }),
+  day: new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', timeZone }),
+})
+let zone: 'local' | 'utc' = 'local'
+let { clock, short, day } = formats()
+/** Clock times in the zone of the reader, or in UTC as in most logs. */
+export function setZone(z: 'local' | 'utc') {
+  if (z !== zone) ({ clock, short, day } = formats(z === 'utc' ? 'UTC' : undefined))
+  zone = z
+}
+export const zoneName = () => (zone === 'utc' ? 'UTC' : Intl.DateTimeFormat().resolvedOptions().timeZone)
 
 export const time = (ms: number) => clock.format(ms)
 export const stamp = (ms: number) => `${day.format(ms)} ${clock.format(ms)}`
@@ -91,9 +101,9 @@ export function ticks(max: number, count = 4, binary = false): number[] {
 export function timeTicks(from: number, to: number, count: number): { t: number; label: string }[] {
   const steps = [1, 2, 5, 10, 15, 30, 60, 120, 300, 600, 900, 1800, 3600, 7200, 10800, 21600, 43200, 86400, 172800, 604800, 1209600].map((s) => s * 1000)
   const step = steps.find((s) => (to - from) / s <= count) ?? 2592000000
-  const zone = new Date(from).getTimezoneOffset() * 60_000
+  const offset = zone === 'utc' ? 0 : new Date(from).getTimezoneOffset() * 60_000
   const out = []
-  for (let t = Math.ceil((from - zone) / step) * step + zone; t <= to; t += step) out.push({ t, label: step >= 86400000 ? day.format(t) : step < 60000 ? clock.format(t) : short.format(t) })
+  for (let t = Math.ceil((from - offset) / step) * step + offset; t <= to; t += step) out.push({ t, label: step >= 86400000 ? day.format(t) : step < 60000 ? clock.format(t) : short.format(t) })
   return out
 }
 

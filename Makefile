@@ -1,7 +1,7 @@
 VERSION ?= $(shell git describe --tags --always --dirty 2>/dev/null || echo dev)
 DIST := internal/webui/dist
 
-.PHONY: all build web run demo test e2e race web-test python-test eval bench vet clean
+.PHONY: all build web run demo test e2e race web-test python-test site eval bench vet clean
 
 all: build
 
@@ -46,6 +46,10 @@ web-test: $(node_modules_stamp)
 
 python-test: bin/traceflow
 	cd sdk/python && uv venv --quiet --allow-existing --python 3.12 .venv && uv pip install --quiet -r requirements.txt -e . && .venv/bin/python -m pytest -q
+
+# The public site, from recorded data. It shares components with the dashboard. Needs `npx playwright install chromium` once.
+site: $(node_modules_stamp)
+	cd site && npm ci --no-audit --no-fund && npm run typecheck && NEXT_TELEMETRY_DISABLED=1 npm run build && npm run check
 
 bin/traceflow:
 	go build -p 3 -o bin/ ./cmd/traceflow

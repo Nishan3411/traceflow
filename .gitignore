@@ -6,7 +6,10 @@
 node_modules/
 .next/
 /web/out/
-/web/tsconfig.tsbuildinfo
+*.tsbuildinfo
+/site/out/
+/site/next-env.d.ts
+/site/AGENTS.md
 .venv/
 __pycache__/
 *.egg-info/

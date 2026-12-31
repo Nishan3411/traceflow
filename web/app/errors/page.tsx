@@ -2,11 +2,12 @@
 
 import Link from 'next/link'
 import { useRouter, useSearchParams } from 'next/navigation'
-import { useState } from 'react'
 import { CountBars } from '@/components/charts'
-import { Empty, Failure, Load, Panel, Service, Stats, Table } from '@/components/ui'
+import { traceHref } from '@/components/tracelist'
+import { Code, Empty, Head, Load, Panel, Seg, Service, Stats, Table, useSay } from '@/components/ui'
 import { call, query, useApi, useLive } from '@/lib/api'
 import { ago, num, stamp } from '@/lib/format'
+import { useTime } from '@/lib/time'
 import type { ErrorGroup, Range } from '@/lib/types'
 
 export default function Page() {
@@ -14,37 +15,39 @@ export default function Page() {
   return id ? <Detail id={id} /> : <List />
 }
 
-function Status({ e }: { e: ErrorGroup }) {
-  return <span className="row" style={{ gap: 5 }}><span className={`tag ${e.status === 'resolved' ? 'good' : ''}`}>{e.status}</span>{e.regressed && <span className="tag warn">came back</span>}</span>
+const Status = ({ e }: { e: ErrorGroup }) => <span className="row" style={{ gap: 8 }}><span className={`tag ${e.status === 'resolved' ? 'ok' : ''}`}>{e.status}</span>{e.regressed && <span className="tag warn">came back</span>}</span>
+
+function useStatus(reload: () => void) {
+  const say = useSay()
+  const set = (e: ErrorGroup, status: string, undo = true) => call('PATCH', `errors/${encodeURIComponent(e.fingerprint)}`, { status }).then(() => { reload(); say(`${e.type || 'Error'} is ${status}.`, undo ? () => set({ ...e, status: status as ErrorGroup['status'] }, e.status, false) : undefined) }, (x) => say(x.message))
+  return set
 }
 
 function List() {
-  const { range } = useLive()
+  const { q: when } = useTime()
   const q = useSearchParams()
   const router = useRouter()
+  const { user } = useLive()
   const status = q.get('status') ?? 'open'
-  const r = useApi<Range & { errors: ErrorGroup[] }>(`errors${query({ range, status: status === 'all' ? '' : status })}`)
+  const r = useApi<Range & { errors: ErrorGroup[] }>(`errors${query({ ...when, status: status === 'all' ? '' : status })}`)
+  const change = useStatus(r.reload)
   return (
     <div className="stack">
-      <h1>Errors</h1>
-      <div className="seg" role="group" aria-label="Status" style={{ justifySelf: 'start' }}>
-        {['open', 'resolved', 'ignored', 'all'].map((s) => <button key={s} aria-pressed={s === status} onClick={() => router.replace(`/errors/${query({ status: s })}`)}>{s}</button>)}
-      </div>
+      <Head title="Errors" lead="Exceptions of the same type from the same place are one entry. A resolved one opens again if it comes back.">
+        <Seg label="Status" value={status} options={[['open', 'Open'], ['resolved', 'Resolved'], ['ignored', 'Ignored'], ['all', 'All']]} onChange={(s) => router.replace(`/errors/${query({ status: s === 'open' ? '' : s })}`)} />
+      </Head>
       <Load of={r} height={300}>
-        {(d) => (
-          <div className="panel">
-            {d.errors.length ? <Table caption="Error groups" rows={d.errors} id={(e) => e.fingerprint} initial="last" columns={[
-              { key: 'e', label: 'Error', cell: (e) => <div style={{ minWidth: 220 }}><Link href={`/errors/${query({ id: e.fingerprint })}`}><strong style={{ fontWeight: 600 }}>{e.type || 'Error'}</strong></Link><span className="clip muted">{e.message}</span></div> },
-              { key: 's', label: 'Service', sort: (e) => e.service, cell: (e) => <div><Service name={e.service} /><div className="muted">{e.op}</div></div> },
-              { key: 'spark', label: 'In this period', cell: (e) => <CountBars range={d} points={e.spark ?? []} label={`${e.in_range} in this period`} /> },
-              { key: 'in', label: 'Count', num: true, sort: (e) => e.in_range ?? 0, cell: (e) => num(e.in_range ?? 0) },
-              { key: 'all', label: 'All time', num: true, sort: (e) => e.count, cell: (e) => num(e.count) },
-              { key: 'first', label: 'First seen', num: true, sort: (e) => e.first_seen_ns, cell: (e) => ago(e.first_seen_ns / 1e6) },
-              { key: 'last', label: 'Last seen', num: true, sort: (e) => e.last_seen_ns, cell: (e) => ago(e.last_seen_ns / 1e6) },
-              { key: 'st', label: 'Status', cell: (e) => <Status e={e} /> },
-            ]} /> : <Empty title={status === 'open' ? 'No open errors in this period' : 'Nothing here in this period'} />}
-          </div>
-        )}
+        {(d) => d.errors.length ? <Table caption="Error groups" file="errors" rows={d.errors} id={(e) => e.fingerprint} initial="last" columns={[
+          { key: 'e', label: 'Error', sort: (e) => e.type, cell: (e) => <><Link href={`/errors/${query({ id: e.fingerprint })}`}><b>{e.type || 'Error'}</b></Link><span className="clip muted">{e.message}</span></> },
+          { key: 's', label: 'Service', hide: 's', sort: (e) => e.service, cell: (e) => <><Service name={e.service} /><div className="muted">{e.op}</div></> },
+          { key: 'spark', label: 'In this period', hide: 'm', cell: (e) => <CountBars range={d} points={e.spark ?? []} label={`${e.in_range} in this period`} /> },
+          { key: 'in', label: 'Count', num: true, sort: (e) => e.in_range ?? 0, cell: (e) => num(e.in_range ?? 0) },
+          { key: 'all', label: 'All time', num: true, hide: 'm', sort: (e) => e.count, cell: (e) => num(e.count) },
+          { key: 'first', label: 'First seen', num: true, hide: 'm', sort: (e) => e.first_seen_ns, cell: (e) => ago(e.first_seen_ns / 1e6) },
+          { key: 'last', label: 'Last seen', num: true, sort: (e) => e.last_seen_ns, cell: (e) => ago(e.last_seen_ns / 1e6) },
+          ...(status !== 'open' || d.errors.some((e) => e.regressed) ? [{ key: 'st', label: 'Status', hide: 's' as const, cell: (e: ErrorGroup) => <Status e={e} /> }] : []),
+          ...(user.role === 'admin' ? [{ key: 'do', label: '', num: true, hide: 's' as const, cell: (e: ErrorGroup) => e.status === 'open' ? <button className="btn quiet" onClick={() => change(e, 'resolved')}>Resolve</button> : <button className="btn quiet" onClick={() => change(e, 'open')}>Reopen</button> }] : []),
+        ]} /> : <Empty title={status === 'open' ? 'No open errors in this period' : 'Nothing here in this period'} />}
       </Load>
     </div>
   )
@@ -53,27 +56,22 @@ function List() {
 function Detail({ id }: { id: string }) {
   const { user } = useLive()
   const r = useApi<{ error: ErrorGroup }>(`errors/${encodeURIComponent(id)}`)
-  const [failed, setFailed] = useState('')
-  const set = (status: string) => call('PATCH', `errors/${encodeURIComponent(id)}`, { status }).then(() => { setFailed(''); r.reload() }, (e) => setFailed(e.message))
-  if (r.error?.status === 404) return <div className="panel"><Empty title="This error group does not exist"><Link href="/errors/">All errors</Link></Empty></div>
+  const set = useStatus(r.reload)
+  if (r.error?.status === 404) return <Empty page title="This error does not exist"><Link className="btn" href="/errors/">All errors</Link></Empty>
   return (
     <Load of={r} height={300}>
       {({ error: e }) => (
         <div className="stack">
-          <div className="row between">
-            <div><p><Link href="/errors/">Errors</Link></p><h1>{e.type || 'Error'}</h1><p>{e.message}</p></div>
-            {user?.role === 'admin' && (
-              <div className="row">
-                {e.status !== 'resolved' && <button className="btn primary" onClick={() => set('resolved')}>Resolve</button>}
-                {e.status === 'open' && <button className="btn" onClick={() => set('ignored')}>Ignore</button>}
-                {e.status !== 'open' && <button className="btn" onClick={() => set('open')}>Reopen</button>}
-              </div>
-            )}
-          </div>
-          {failed && <Failure message={failed} />}
-          <Stats items={[['Occurrences', num(e.count)], ['First seen', <small key="f">{stamp(e.first_seen_ns / 1e6)}</small>], ['Last seen', <small key="l">{stamp(e.last_seen_ns / 1e6)}</small>], ['Status', <Status key="s" e={e} />]]} />
-          <Panel title="Where"><div className="row"><Service name={e.service} /><span className="mono">{e.op}</span>{e.sample_trace && <Link className="btn" href={`/traces/${query({ id: e.sample_trace })}`}>Open an example trace</Link>}</div></Panel>
-          <Panel title="Stack trace">{e.stack ? <pre>{e.stack}</pre> : <p className="muted">The error was recorded without a stack trace.</p>}</Panel>
+          <Head title={e.type || 'Error'} crumbs={[['Errors', '/errors/'], [e.service, `/services/${query({ name: e.service, tab: 'errors' })}`]]} lead={e.message}>
+            {e.sample_trace && <Link className="btn" href={traceHref(e.sample_trace)}>Open an example</Link>}
+            {user.role === 'admin' && <>
+              {e.status === 'open' && <button className="btn" onClick={() => set(e, 'ignored')}>Ignore</button>}
+              {e.status !== 'open' && <button className="btn" onClick={() => set(e, 'open')}>Reopen</button>}
+              {e.status !== 'resolved' && <button className="btn primary" onClick={() => set(e, 'resolved')}>Resolve</button>}
+            </>}
+          </Head>
+          <Stats items={[['Occurrences', num(e.count)], ['First seen', <small key="f">{stamp(e.first_seen_ns / 1e6)}</small>, ago(e.first_seen_ns / 1e6)], ['Last seen', <small key="l">{stamp(e.last_seen_ns / 1e6)}</small>, ago(e.last_seen_ns / 1e6)], ['Status', <small key="s"><Status e={e} /></small>], ['Endpoint', <small key="o">{e.op || 'none'}</small>]]} />
+          <Panel title="Where it was thrown">{e.stack ? <Code text={e.stack} name="Stack trace" /> : <p className="muted">It was recorded without a stack trace.</p>}</Panel>
         </div>
       )}
     </Load>

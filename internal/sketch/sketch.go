@@ -123,6 +123,21 @@ func (s *Sketch) Quantile(q float64) float64 {
 	return 0
 }
 
+// Buckets lists the filled buckets in ascending order: a value within Alpha of
+// everything in the bucket, and how many values fell into it.
+func (s *Sketch) Buckets() [][2]float64 {
+	var out [][2]float64
+	if s.zero > 0 {
+		out = append(out, [2]float64{0, float64(s.zero)})
+	}
+	for i, c := range s.counts {
+		if c > 0 {
+			out = append(out, [2]float64{2 * math.Exp(float64(s.offset+int32(i))*logGamma) / (gamma + 1), float64(c)})
+		}
+	}
+	return out
+}
+
 const encodingVersion = 1
 
 // Encode returns a varint form: version, zero, offset, then the counts.

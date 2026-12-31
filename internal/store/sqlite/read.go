@@ -153,6 +153,19 @@ func (s *Store) SearchTraces(ctx context.Context, q store.TraceQuery) ([]store.T
 	if q.ErrorsOnly {
 		from.WriteString(" AND t.errors > 0")
 	}
+	if q.Spread {
+		// Every k-th microsecond of start time, which is as good as random.
+		// Counting first keeps the sample a little below the limit.
+		cond := from.String()
+		var n int
+		if err := s.r.QueryRowContext(ctx, "SELECT count(*) FROM "+cond[strings.Index(cond, " FROM ")+6:], args...).Scan(&n); err != nil {
+			return nil, err
+		}
+		if k := (n*5/4 + limit - 1) / limit; k > 1 {
+			from.WriteString(" AND (t.start_ns / 1000) % ? = 0")
+			args = append(args, k)
+		}
+	}
 	if q.SortSlowest {
 		order = dur
 	}
@@ -287,33 +300,64 @@ func (s *Store) Rollups(ctx context.Context, q store.RollupQuery) ([]store.Rollu
 	return out, nil
 }
 
-func (s *Store) Logs(ctx context.Context, q store.LogQuery) ([]model.Log, error) {
-	query := "SELECT ts, service, host, severity, sev_text, body, attrs, trace_id, span_id FROM logs WHERE ts >= ? AND ts < ?"
-	args := []any{q.From, q.To}
+// logFilter is the WHERE clause for a log query. ok is false when nothing can match.
+func (s *Store) logFilter(ctx context.Context, q store.LogQuery) (where string, args []any, ok bool) {
+	where, args = " WHERE ts >= ? AND ts < ?", []any{q.From, q.To}
 	if !q.TraceID.IsZero() {
-		query, args = strings.Replace(query, "ts >= ? AND ts < ?", "trace_id = ?", 1), []any{q.TraceID[:]}
+		where, args = " WHERE trace_id = ?", []any{q.TraceID[:]}
 	}
 	if q.Service != "" {
 		id, ok := s.lookup(ctx, q.Service)
 		if !ok {
-			return nil, nil
+			return "", nil, false
 		}
-		query += " AND service = ?"
+		where += " AND service = ?"
 		args = append(args, id)
 	}
 	if q.MinSeverity > 0 {
-		query += " AND severity >= ?"
+		where += " AND severity >= ?"
 		args = append(args, q.MinSeverity)
 	}
 	if q.Contains != "" {
-		query += ` AND body LIKE ? ESCAPE '\'`
+		where += ` AND body LIKE ? ESCAPE '\'`
 		args = append(args, "%"+strings.NewReplacer(`\`, `\\`, "%", `\%`, "_", `\_`).Replace(q.Contains)+"%")
 	}
 	if q.BeforeNS > 0 {
-		query += " AND ts < ?"
+		where += " AND ts < ?"
 		args = append(args, q.BeforeNS)
 	}
-	query += " ORDER BY ts DESC LIMIT ?"
+	return where, args, true
+}
+
+func (s *Store) LogVolume(ctx context.Context, q store.LogQuery, step int64) ([]store.LogBucket, error) {
+	where, args, ok := s.logFilter(ctx, q)
+	if !ok {
+		return nil, nil
+	}
+	step = max(step, 1)
+	rows, err := s.r.QueryContext(ctx, `SELECT ts - ts % ? AS bucket, count(*), COALESCE(sum(severity >= 13 AND severity < 17), 0), COALESCE(sum(severity >= 17), 0)
+		FROM logs`+where+` GROUP BY bucket ORDER BY bucket`, append([]any{step}, args...)...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []store.LogBucket
+	for rows.Next() {
+		var b store.LogBucket
+		if err := rows.Scan(&b.Bucket, &b.Count, &b.Warn, &b.Error); err != nil {
+			return nil, err
+		}
+		out = append(out, b)
+	}
+	return out, rows.Err()
+}
+
+func (s *Store) Logs(ctx context.Context, q store.LogQuery) ([]model.Log, error) {
+	where, args, ok := s.logFilter(ctx, q)
+	if !ok {
+		return nil, nil
+	}
+	query := "SELECT ts, service, host, severity, sev_text, body, attrs, trace_id, span_id FROM logs" + where + " ORDER BY ts DESC LIMIT ?"
 	args = append(args, clampLimit(q.Limit, 100, 1000))
 	rows, err := s.r.QueryContext(ctx, query, args...)
 	if err != nil {

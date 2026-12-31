@@ -1,9 +1,9 @@
 'use client'
 
-import { useEffect, useRef, useState } from 'react'
+import { useState } from 'react'
 import { call, useApi, useLive } from '@/lib/api'
 import type { Rule } from '@/lib/types'
-import { Failure, Load, SeverityTag, Table } from './ui'
+import { Confirm, Dialog, Failure, Load, Menu, SeverityTag, Table, useSay } from './ui'
 
 const NEW: Rule = { id: 0, name: '', enabled: true, kind: 'threshold', metric: 'p95', service: '', op: '', compare: '>', threshold: 500, window_s: 60, min_count: 10, for_s: 60, resolve_s: 60, severity: 'warning' }
 const LABEL: Record<string, string> = { p50: 'p50 response time', p95: 'p95 response time', p99: 'p99 response time', mean: 'Mean response time', error_rate: 'Error rate', request_rate: 'Requests per second', latency: 'Response time', traffic: 'Traffic drop' }
@@ -18,38 +18,34 @@ function describe(r: Rule): string {
 
 export function Rules() {
   const { user } = useLive()
+  const say = useSay()
   const r = useApi<{ rules: Rule[] }>('rules', { live: false })
   const [edit, setEdit] = useState<Rule | null>(null)
-  const [error, setError] = useState('')
-  const admin = user?.role === 'admin'
-  const act = (p: Promise<unknown>) => p.then(() => { setError(''); r.reload() }, (e) => setError(e.message))
+  const [gone, setGone] = useState<Rule | null>(null)
+  const admin = user.role === 'admin'
+  const act = (p: Promise<unknown>, done: string, undo?: () => void) => p.then(() => { r.reload(); say(done, undo) }, (e) => say(e.message))
+  const flip = (x: Rule, undo = true) => act(call('PUT', `rules/${x.id}`, { ...x, enabled: !x.enabled }), `${x.name} is ${x.enabled ? 'off' : 'on'}.`, undo ? () => flip({ ...x, enabled: !x.enabled }, false) : undefined)
   return (
-    <div className="stack">
-      {error && <Failure message={error} />}
-      {admin && <button className="btn primary" style={{ justifySelf: 'start' }} onClick={() => setEdit(NEW)}>New rule</button>}
+    <>
+      {admin ? <div><button className="btn primary" onClick={() => setEdit(NEW)}>New rule</button></div> : <p className="muted">Only administrators can change rules.</p>}
       <Load of={r}>
-        {(d) => (
-          <div className="panel">
-            <Table caption="Alert rules" rows={d.rules} id={(x) => String(x.id)} columns={[
-              { key: 'n', label: 'Rule', cell: (x) => <div style={{ minWidth: 240 }}><strong style={{ fontWeight: 600 }}>{x.name}</strong><div className="muted">{describe(x)}</div></div> },
-              { key: 'k', label: 'Kind', cell: (x) => x.kind },
-              { key: 's', label: 'Severity', cell: (x) => <SeverityTag severity={x.severity} /> },
-              { key: 'e', label: 'Active', cell: (x) => <input type="checkbox" checked={x.enabled} disabled={!admin} aria-label={`${x.name} is active`} style={{ width: 18, height: 18, accentColor: 'var(--accent)' }} onChange={() => act(call('PUT', `rules/${x.id}`, { ...x, enabled: !x.enabled }))} /> },
-              ...(admin ? [{ key: 'a', label: '', cell: (x: Rule) => <div className="row" style={{ flexWrap: 'nowrap', justifyContent: 'end' }}><button className="btn" onClick={() => setEdit(x)} aria-label={`Edit ${x.name}`}>Edit</button><button className="btn danger" aria-label={`Delete ${x.name}`} onClick={() => window.confirm(`Delete the rule "${x.name}"?`) && act(call('DELETE', `rules/${x.id}`))}>Delete</button></div> }] : []),
-            ]} />
-          </div>
-        )}
+        {(d) => <Table caption="Alert rules" rows={d.rules} id={(x) => String(x.id)} columns={[
+          { key: 'e', label: 'On', cell: (x) => <input type="checkbox" checked={x.enabled} disabled={!admin} aria-label={`${x.name} is on`} onChange={() => flip(x)} /> },
+          { key: 'n', label: 'Rule', sort: (x) => x.name, cell: (x) => <><b>{x.name}</b><div className="muted">{describe(x)}</div></> },
+          { key: 'k', label: 'Kind', hide: 'm', sort: (x) => x.kind, cell: (x) => (x.kind === 'anomaly' ? 'departure from normal' : 'fixed limit') },
+          { key: 's', label: 'Severity', hide: 's', cell: (x) => <SeverityTag severity={x.severity} /> },
+          ...(admin ? [{ key: 'a', label: '', num: true, cell: (x: Rule) => <Menu label={`Actions for ${x.name}`} items={[['Edit', () => setEdit(x)], ['Copy', () => setEdit({ ...x, id: 0, name: `${x.name} (copy)` })], ['Delete', () => setGone(x), 'bad']]} /> }] : []),
+        ]} />}
       </Load>
-      {edit && <Editor rule={edit} close={(saved) => { setEdit(null); if (saved) r.reload() }} />}
-    </div>
+      {edit && <Editor rule={edit} close={(saved) => { setEdit(null); if (saved) { r.reload(); say('Rule saved.') } }} />}
+      {gone && <Confirm title={`Delete “${gone.name}”?`} text="Its past alerts stay. The rule itself cannot be brought back." verb="Delete rule" onClose={() => setGone(null)} onYes={() => act(call('DELETE', `rules/${gone.id}`), 'Rule deleted.')} />}
+    </>
   )
 }
 
 function Editor({ rule, close }: { rule: Rule; close: (saved: boolean) => void }) {
-  const ref = useRef<HTMLDialogElement>(null)
   const [r, setR] = useState(rule)
   const [error, setError] = useState('')
-  useEffect(() => ref.current?.showModal(), [])
   const set = (p: Partial<Rule>) => setR((x) => ({ ...x, ...p }))
   const n = (k: 'threshold' | 'window_s' | 'min_count' | 'for_s' | 'resolve_s') => ({ type: 'number', min: 0, step: k === 'threshold' ? 'any' : 1, required: true, value: r[k] ?? 0, onChange: (e: React.ChangeEvent<HTMLInputElement>) => set({ [k]: e.target.valueAsNumber || 0 }) }) as const
   const anomaly = r.kind === 'anomaly'
@@ -61,9 +57,8 @@ function Editor({ rule, close }: { rule: Rule; close: (saved: boolean) => void }
     call(id ? 'PUT' : 'POST', id ? `rules/${id}` : 'rules', out).then(() => close(true), (x) => setError(x.message))
   }
   return (
-    <dialog ref={ref} onCancel={(e) => { e.preventDefault(); close(false) }} aria-labelledby="rule-title">
+    <Dialog title={rule.id ? 'Edit rule' : 'New rule'} onClose={() => close(false)}>
       <form className="form" onSubmit={save}>
-        <h2 id="rule-title">{rule.id ? 'Edit rule' : 'New rule'}</h2>
         {error && <Failure message={error} />}
         <label className="field"><span>Name</span><input value={r.name} required maxLength={100} autoFocus onChange={(e) => set({ name: e.target.value })} /></label>
         <div className="two">
@@ -88,13 +83,14 @@ function Editor({ rule, close }: { rule: Rule; close: (saved: boolean) => void }
             {!custom && <label className="field"><span>Fewest requests</span><input {...n('min_count')} /><small>Fewer than this are not judged.</small></label>}
           </div>
         )}
+        <p className="says"><span className="muted">In words:</span> {describe(r)}</p>
         <div className="two">
           <label className="field"><span>Must hold for (s)</span><input {...n('for_s')} /></label>
           <label className="field"><span>Resolves after (s)</span><input {...n('resolve_s')} /></label>
           <label className="field"><span>Severity</span><select value={r.severity} onChange={(e) => set({ severity: e.target.value as Rule['severity'] })}><option>info</option><option>warning</option><option>critical</option></select></label>
         </div>
-        <div className="row" style={{ justifyContent: 'end' }}><button type="button" className="btn" onClick={() => close(false)}>Cancel</button><button className="btn primary">Save rule</button></div>
+        <div className="row end"><button type="button" className="btn" onClick={() => close(false)}>Cancel</button><button className="btn primary">Save rule</button></div>
       </form>
-    </dialog>
+    </Dialog>
   )
 }

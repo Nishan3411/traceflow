@@ -213,7 +213,7 @@ func (s *Server) traces(r *http.Request) (any, error) {
 		return nil, err
 	}
 	q := r.URL.Query()
-	tq := store.TraceQuery{From: from, To: to, Service: q.Get("service"), Op: q.Get("op"), ErrorsOnly: q.Get("errors") == "1", SortSlowest: q.Get("sort") == "slowest"}
+	tq := store.TraceQuery{From: from, To: to, Service: q.Get("service"), Op: q.Get("op"), ErrorsOnly: q.Get("errors") == "1", SortSlowest: q.Get("sort") == "slowest", Spread: q.Get("spread") == "1"}
 	if tq.Op != "" && tq.Service == "" {
 		return nil, bad("op needs a service")
 	}
@@ -229,6 +229,9 @@ func (s *Server) traces(r *http.Request) (any, error) {
 		return nil, err
 	}
 	tq.MinDurationNS, tq.MaxDurationNS = int64(lo)*1e6, int64(hi)*1e6
+	if tq.BeforeNS, err = cursor(r); err != nil {
+		return nil, err
+	}
 	return listOf("traces")(s.Store.SearchTraces(r.Context(), tq))
 }
 
@@ -522,25 +525,32 @@ func (s *Server) patchError(r *http.Request) (any, error) {
 }
 
 func (s *Server) logs(r *http.Request) (any, error) {
-	from, to, _, err := s.window(r)
+	lq, _, err := s.logQuery(r)
 	if err != nil {
-		return nil, err
-	}
-	q := r.URL.Query()
-	lq := store.LogQuery{From: from, To: to, Service: q.Get("service"), Contains: q.Get("q")}
-	if lq.MinSeverity, err = intParam(r, "severity", 0); err != nil {
 		return nil, err
 	}
 	if lq.Limit, err = intParam(r, "limit", 200); err != nil {
 		return nil, err
 	}
-	if t := q.Get("trace"); t != "" {
-		if lq.TraceID, err = model.ParseTraceID(t); err != nil {
-			return nil, bad("a trace id has 32 hexadecimal digits")
-		}
+	if lq.BeforeNS, err = cursor(r); err != nil {
+		return nil, err
 	}
 	v, err := s.Store.Logs(r.Context(), lq)
 	return map[string]any{"logs": nonNil(v)}, err
+}
+
+// cursor reads ?before=, the start in nanoseconds of the oldest row that the
+// client already has. Rows come newest first.
+func cursor(r *http.Request) (int64, error) {
+	v := r.URL.Query().Get("before")
+	if v == "" {
+		return 0, nil
+	}
+	n, err := strconv.ParseInt(v, 10, 64)
+	if err != nil || n <= 0 {
+		return 0, bad("before must be a unix time in nanoseconds")
+	}
+	return n, nil
 }
 
 func (s *Server) metricNames(r *http.Request) (any, error) {
@@ -614,8 +624,16 @@ func (s *Server) rootCause(r *http.Request) (any, error) {
 		}
 		base = rootcause.Window{From: int64(bf) * 1e6, To: int64(bt) * 1e6}
 	}
+	times, err := s.DB.AlertTimes(base.From, base.To)
+	if err != nil {
+		return nil, err
+	}
+	var earlier []rootcause.Window
+	for _, w := range times {
+		earlier = append(earlier, rootcause.Window{From: w[0], To: w[1]})
+	}
 	return wrap("result")(rootcause.Analyze(r.Context(), s.Store, rootcause.Request{Service: q.Get("service"), Op: q.Get("op"),
-		Current: rootcause.Window{From: from, To: to}, Baseline: base}))
+		Current: rootcause.Window{From: from, To: to}, Baseline: base, Exclude: earlier}))
 }
 
 // explain puts a stored alert analysis into words. The client sends only an

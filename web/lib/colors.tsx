@@ -10,7 +10,7 @@ const SLOTS = 8
  * From the ninth service on, marks are grey and the name carries identity.
  */
 export function assign(services: string[]): Map<string, string> {
-  return new Map([...new Set(services)].sort().map((s, i) => [s, i < SLOTS ? `var(--s${i + 1})` : 'var(--s-other)']))
+  return new Map([...new Set(services)].sort().map((s, i) => [s, i < SLOTS ? `var(--s-${i + 1})` : 'var(--s-other)']))
 }
 
 export const ServiceColors = createContext<Map<string, string>>(new Map())
