@@ -28,11 +28,12 @@ func main() {
 	normal := flag.Duration("normal", 2*time.Minute+30*time.Second, "normal traffic before the incident")
 	incident := flag.Duration("incident", 90*time.Second, "how long payment stays slow")
 	after := flag.Duration("after", 0, "keep running this long after recovery (0 means until Ctrl-C)")
+	repeat := flag.Duration("repeat", 15*time.Minute, "afterwards, time between further incidents of changing kinds (0 for none)")
 	verbose := flag.Bool("v", false, "show the logs of every process")
 	flag.Parse()
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
-	if err := run(ctx, *port, *normal, *incident, *after, *verbose); err != nil && !errors.Is(err, context.Canceled) {
+	if err := run(ctx, *port, *normal, *incident, *after, *repeat, *verbose); err != nil && !errors.Is(err, context.Canceled) {
 		fmt.Fprintln(os.Stderr, "demo:", err)
 		os.Exit(1)
 	}
@@ -51,7 +52,7 @@ func sleep(ctx context.Context, d time.Duration) error {
 	}
 }
 
-func run(ctx context.Context, port int, normal, incident, after time.Duration, verbose bool) (err error) {
+func run(ctx context.Context, port int, normal, incident, after, repeat time.Duration, verbose bool) (err error) {
 	exe, err := os.Executable()
 	if err != nil {
 		return err
@@ -145,8 +146,37 @@ func run(ctx context.Context, port int, normal, incident, after time.Duration, v
 		return sleep(ctx, after)
 	}
 	say("still running, press Ctrl-C to stop")
-	<-ctx.Done()
-	return nil
+	if repeat <= 0 {
+		<-ctx.Done()
+		return nil
+	}
+	return keepBreaking(ctx, s, repeat, incident)
+}
+
+// keepBreaking gives a demo that runs for hours more than one incident to look
+// at. Each kind shows up differently: as time, as errors, and as time again
+// but in another service.
+func keepBreaking(ctx context.Context, s *demo.Stack, every, length time.Duration) error {
+	kinds := []struct{ role, what string }{
+		{"inventory", "choosing a warehouse takes 20 times as long"},
+		{"notification", "the mail relay refuses 4 of 10 confirmations"},
+		{"payment", "card authorisation takes about 7.4 s"},
+	}
+	for i := 0; ; i++ {
+		if err := sleep(ctx, every); err != nil {
+			return nil
+		}
+		k := kinds[i%len(kinds)]
+		if err := s.FaultIn(k.role, true); err != nil {
+			return err
+		}
+		say("INCIDENT in %s: %s", k.role, k.what)
+		stopped := sleep(ctx, length) != nil
+		if err := s.FaultIn(k.role, false); err != nil || stopped {
+			return err
+		}
+		say("%s repaired", k.role)
+	}
 }
 
 // waitAlert waits for the endpoint that customers are stuck on. Others may fire

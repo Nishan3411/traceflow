@@ -4,6 +4,8 @@ Observability for distributed applications: send it OpenTelemetry data, and when
 
 ![Alert page: checkout went from 0.2 s to about 8 s, with the time attributed to the payment service](docs/images/alert.png)
 
+![The site: a checkout as slabs whose length is time, with the critical path as an orange line](docs/images/site.png)
+
 ## What it is
 
 A checkout that normally takes 0.2 s suddenly takes 8. Every service involved looks slow, because each one is waiting for the next. TraceFlow receives the traces, metrics and logs of all of them, notices the change by itself, alerts, and splits the extra time between the services so that the shares add up to 100%.
@@ -45,11 +47,15 @@ That run was made from a fresh clone. Its alerts resolved 55 seconds after the r
 
 - **Ingest**: OTLP over HTTP (protobuf and JSON) and gRPC, for traces, metrics and logs. Duplicates from exporter retries are dropped, and a full queue asks senders to retry.
 - **Requests**: rate, errors and p50/p95/p99 per service and route, within 1% of the exact percentile.
-- **Traces**: search, a waterfall with self time and critical path, and the logs of the same trace.
+- **Traces**: search, a waterfall with self time and critical path, the logs of the same trace, playback, and a slider that shows what a faster span would change.
+- **One period for all pages**: live, dragged into the past, or played back.
+- **Dashboards** put together from nine kinds of panels, and stored on the server.
 - **Databases**: statements grouped with their literals removed, slowest first, and N+1 patterns with a sample trace.
 - **Errors**: grouped by exception and code location, with first and last seen, stack traces, and regressions after a fix.
 - **Service map** built from spans.
 - **Hosts**: CPU and memory, from the server itself or from `traceflow agent` on other machines.
+- **Incidents**: alerts that belong together, with how long it took to notice and to end them, and a report to copy.
+- **Compare**: any endpoint, now against an earlier period.
 - **Alerts**: threshold rules and anomaly detection, pending, firing and resolved states, signed webhooks, e-mail, and optional forwarding to a SentinelX server.
 - **Likely cause**: services and operations ranked by how much of a latency change they account for, with the evidence and a confidence level.
 - **SDKs** for Go and Python, thin layers over the official OpenTelemetry ones.
@@ -58,6 +64,7 @@ That run was made from a fresh clone. Its alerts resolved 55 seconds after the r
 | --- | --- |
 | ![Overview](docs/images/overview.png) | ![Trace waterfall](docs/images/trace.png) |
 | ![Service map](docs/images/map.png) | ![Databases](docs/images/databases.png) |
+| ![A dashboard](docs/images/dashboard.png) | ![Incidents](docs/images/incidents.png) |
 
 ## Run it for your own services
 
@@ -153,17 +160,23 @@ All numbers were measured on an Apple M5 laptop (10 cores, 16 GB).
     make e2e           # real processes: incident, OTLP, access control, restart, agent
     make web-test      # tsc and vitest
     make python-test   # Python SDK, including a run against a real server
+    make site          # the public site, and its check in Chromium
+    (cd web && BASE=http://127.0.0.1:7400 PASSWORD=... npm run check)   # the dashboard, with the demo running
 
-| Suite | Result on 30 December 2026 |
+| Suite | Result on 31 December 2026 |
 | --- | --- |
-| Go unit tests with the race detector | 75 passed in the server, 5 in the Go SDK |
-| End-to-end | 5 passed in 54 s |
-| Dashboard | 9 passed, no type errors |
+| Go unit tests with the race detector | 77 passed in the server, 5 in the Go SDK |
+| End-to-end | 5 passed in 52 s |
+| Dashboard, logic | 24 passed, no type errors |
+| Dashboard, in Chromium | 40 views at 11 sizes, accessibility rules in both themes, 23 tasks, no problems |
+| Site, in Chromium | 3 pages at 11 sizes, accessibility rules, main task, no problems |
 | Python SDK | 8 passed |
 
 The end-to-end incident test runs the shop with its delays scaled to a tenth and checks detection, the ranking, the alert messages (webhook, mail and SentinelX stand-ins), and resolution. The restart test sends 10,000 spans, stops the server with SIGTERM right after the last acknowledgement, and finds all of them after a restart and again in a restored backup.
 
-**Ingest and queries** (`make bench`): 1,000,000 spans in 100,000 traces spread over an hour, sent over OTLP/HTTP by 8 exporters, 500 spans per request. The load generator shares the machine with the server; nothing else heavy was running. Of two runs, the slower figure of each row is shown.
+The two Chromium rows are checks with rules and scripts. Nobody has tried either interface with a screen reader, or in another browser.
+
+**Ingest and queries** (`make bench`, measured on 30 December 2026): 1,000,000 spans in 100,000 traces spread over an hour, sent over OTLP/HTTP by 8 exporters, 500 spans per request. The load generator shares the machine with the server; nothing else heavy was running. Of two runs, the slower figure of each row is shown.
 
 | | |
 | --- | --- |
@@ -223,6 +236,7 @@ Before exposing it to a network, read [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md). 
     sdk/go, sdk/python   SDKs
     test/e2e             tests against real processes
     web                  dashboard (Next.js, exported to static files)
+    site                 public website, built from recorded data
 
 ## Roadmap
 

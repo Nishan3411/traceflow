@@ -89,6 +89,7 @@ type TraceQuery struct {
 	SortSlowest   bool
 	Limit         int
 	BeforeNS      int64 // keyset cursor for newest-first paging
+	Spread        bool  // an even sample of the whole window in place of the newest
 }
 
 type TraceSummary struct {
@@ -120,6 +121,15 @@ type LogQuery struct {
 	TraceID     model.TraceID
 	Limit       int
 	BeforeNS    int64
+}
+
+// LogBucket counts log lines in one interval, by the severity ranges of
+// OpenTelemetry: warnings from 13, errors from 17.
+type LogBucket struct {
+	Bucket int64 `json:"t"`
+	Count  int64 `json:"count"`
+	Warn   int64 `json:"warn"`
+	Error  int64 `json:"error"`
 }
 
 type ErrorGroup struct {
@@ -216,6 +226,8 @@ type Store interface {
 	Entries(ctx context.Context, service, op string, from, to int64, limit int) ([]EntryRef, error)
 	Rollups(ctx context.Context, q RollupQuery) ([]Rollup, error)
 	Logs(ctx context.Context, q LogQuery) ([]model.Log, error)
+	// LogVolume counts the lines that Logs would return without a limit.
+	LogVolume(ctx context.Context, q LogQuery, step int64) ([]LogBucket, error)
 
 	Errors(ctx context.Context, service, status string, from int64, limit int) ([]ErrorGroup, error)
 	Error(ctx context.Context, fingerprint string) (ErrorGroup, error)

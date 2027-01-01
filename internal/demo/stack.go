@@ -149,12 +149,16 @@ func (s *Stack) Close() error {
 	return errors.Join(append(errs, s.StopServer())...)
 }
 
-func (s *Stack) Fault(on bool) error {
+// Fault makes card authorisation in the payment service slow.
+func (s *Stack) Fault(on bool) error { return s.FaultIn("payment", on) }
+
+// FaultIn switches the fault of payment, inventory or notification.
+func (s *Stack) FaultIn(role string, on bool) error {
 	v := "0"
 	if on {
 		v = "1"
 	}
-	resp, err := http.Post(s.ShopURL("payment")+"/fault?on="+v, "", nil)
+	resp, err := http.Post(s.ShopURL(role)+"/fault?on="+v, "", nil)
 	if err != nil {
 		return err
 	}

@@ -153,6 +153,11 @@ Each operation has a share, the shares add up to 100%, and nothing is counted
 twice. Comparing raw span durations fails here: when a leaf slows down, all its
 ancestors slow down with it.
 
+Requests from the time of earlier alerts are left out of the baseline. Without
+that, the second of two similar incidents would be compared with the first and
+blamed on whatever differed between them. If fewer than five requests would
+remain, they are used after all. The result says when some were left out.
+
 Two guards support the ranking. *Separation* is the probability that a random
 current trace spends longer there than a random baseline trace (Mann-Whitney U
 over nm), so one extreme trace cannot win. *Confidence* is strong only with at
@@ -180,6 +185,21 @@ A dispatcher sends them with exponential backoff. Delivery is at least once; a
 delivery ID lets a receiver drop repeats. Webhooks are signed with HMAC-SHA256
 over a timestamp and the body, and redirects are not followed, since a redirect
 could carry the signature elsewhere.
+
+## The dashboard (`web`, `api`)
+
+The pages read the JSON API and keep no state of their own on the server, except
+dashboards, which are rows in `control.db`. Three decisions matter:
+
+- *One period for all pages.* It is in the URL, so a copied link shows the same
+  thing to somebody else.
+- *An even sample for the scatter plot.* A busy hour has more requests than a
+  plot has room for, and the newest 200 would show only its last minute.
+  `traces?spread=1` counts the matches first and then takes every k-th one, chosen
+  by start time. The slowest ones are fetched separately, so none is missed.
+- *The critical path exists twice.* `web/lib/critical.ts` repeats
+  `internal/tracetree` so that a reader can change a span and see the result at
+  once. A test compares it with the server's values for two recorded requests.
 
 ## Live updates (`hub`)
 

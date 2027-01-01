@@ -48,6 +48,12 @@ func order(n int, at int64, payMS, calls int, r *rand.Rand) []*model.Span {
 
 func setup(t *testing.T, curPay, curCalls int) *Result {
 	t.Helper()
+	return setupAfter(t, 90, curPay, curCalls)
+}
+
+// setupAfter lets payment take oldPay ms in seconds 40 to 70 of the baseline.
+func setupAfter(t *testing.T, oldPay, curPay, curCalls int, exclude ...Window) *Result {
+	t.Helper()
 	st, err := sqlite.Open(sqlite.Options{Path: filepath.Join(t.TempDir(), "t.db")})
 	if err != nil {
 		t.Fatal(err)
@@ -56,7 +62,11 @@ func setup(t *testing.T, curPay, curCalls int) *Result {
 	r := rand.New(rand.NewPCG(1, 1))
 	b := &store.Batch{}
 	for i := range 100 {
-		b.Spans = append(b.Spans, order(i+1, t0+int64(i)*sec, 90, 2, r)...)
+		pay := 90
+		if i >= 40 && i < 70 {
+			pay = oldPay
+		}
+		b.Spans = append(b.Spans, order(i+1, t0+int64(i)*sec, pay, 2, r)...)
 	}
 	for i := range 30 {
 		b.Spans = append(b.Spans, order(1000+i, t0+200*sec+int64(i)*sec, curPay, curCalls, r)...)
@@ -64,7 +74,7 @@ func setup(t *testing.T, curPay, curCalls int) *Result {
 	if _, err := st.Write(context.Background(), b); err != nil {
 		t.Fatal(err)
 	}
-	res, err := Analyze(context.Background(), st, Request{Service: "gateway", Op: "POST /orders",
+	res, err := Analyze(context.Background(), st, Request{Service: "gateway", Op: "POST /orders", Exclude: exclude,
 		Baseline: Window{t0, t0 + 110*sec}, Current: Window{t0 + 200*sec, t0 + 260*sec}})
 	if err != nil {
 		t.Fatal(err)
@@ -105,6 +115,23 @@ func TestRepeatedCallsAreExplained(t *testing.T) {
 	top := r.Operations[0]
 	if top.Op != "SELECT ledger" || top.Kind != "database" || !strings.Contains(strings.Join(top.Evidence, ";"), "from 2.0 to 60.0") {
 		t.Fatalf("%+v", top)
+	}
+}
+
+// An incident of half an hour ago must not count as normal: compared with it,
+// requests that are slow for another reason would seem faster than before.
+func TestEarlierIncidentIsNotNormal(t *testing.T) {
+	old := Window{t0 + 40*sec, t0 + 75*sec}
+	if r := setupAfter(t, 7500, 90, 60); r.DeltaMS > 0 {
+		t.Fatalf("the test no longer shows the problem: %s", r.Verdict)
+	}
+	r := setupAfter(t, 7500, 90, 60, old)
+	if r.DeltaMS < 100 || r.Operations[0].Op != "SELECT ledger" || !strings.Contains(strings.Join(r.Caveats, ";"), "earlier alerts") {
+		t.Fatalf("%s %v", r.Verdict, r.Caveats)
+	}
+	// Leaving out everything would leave nothing to compare with.
+	if r := setupAfter(t, 90, 90, 60, Window{t0, t0 + 200*sec}); r.BaselineTraces != 80 || len(r.Caveats) != 1 {
+		t.Fatalf("%d traces, %v", r.BaselineTraces, r.Caveats)
 	}
 }
 

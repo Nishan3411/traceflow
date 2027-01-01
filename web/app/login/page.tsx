@@ -27,13 +27,15 @@ export default function Page() {
   }
   return (
     <main className="login">
+      <div className="login-art" aria-hidden="true"><i /><i /><i /><i /><i /><i /></div>
       <form className="form" onSubmit={submit}>
-        <div className="row"><Logo /><h1>Sign in to TraceFlow</h1></div>
+        <Logo size={36} />
+        <h1>Sign in to TraceFlow</h1>
         {error && <Failure message={error} />}
         <label className="field"><span>User</span><input name="user" autoComplete="username" required autoFocus /></label>
         <label className="field"><span>Password</span><input name="password" type="password" autoComplete="current-password" required /></label>
         <button className="btn primary" disabled={busy}>{busy ? 'Signing in' : 'Sign in'}</button>
-        <p className="muted">The first start of the server prints the password of the admin user.</p>
+        <p className="hint">The server prints the password of the user admin when it starts for the first time.</p>
       </form>
     </main>
   )

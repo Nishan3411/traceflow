@@ -483,3 +483,69 @@ func BenchmarkWrite(b *testing.B) {
 	}
 	b.ReportMetric(float64(n*10)/b.Elapsed().Seconds(), "spans/s")
 }
+
+func TestLogVolumeMatchesTheLogs(t *testing.T) {
+	s := open(t, nil)
+	b := &store.Batch{}
+	for i := range 60 {
+		sev := []int{9, 9, 13, 17}[i%4]
+		b.Logs = append(b.Logs, &model.Log{TimeNS: t0 + int64(i)*1e9, Service: []string{"api", "pay"}[i%2], Severity: sev, Body: fmt.Sprintf("line %d", i)})
+	}
+	if _, err := s.Write(ctx, b); err != nil {
+		t.Fatal(err)
+	}
+	for _, q := range []store.LogQuery{{}, {Service: "pay"}, {MinSeverity: 13}, {Contains: "line 1"}, {BeforeNS: t0 + 30e9}, {Service: "nobody"}} {
+		q.From, q.To, q.Limit = t0, t0+60e9, 1000
+		logs, err := s.Logs(ctx, q)
+		if err != nil {
+			t.Fatal(err)
+		}
+		v, err := s.LogVolume(ctx, q, 10e9)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var n, warn, bad int64
+		for _, x := range v {
+			n, warn, bad = n+x.Count, warn+x.Warn, bad+x.Error
+		}
+		var w2, b2 int64
+		for _, l := range logs {
+			if l.Severity >= 17 {
+				b2++
+			} else if l.Severity >= 13 {
+				w2++
+			}
+		}
+		if n != int64(len(logs)) || warn != w2 || bad != b2 {
+			t.Fatalf("%+v: %d %d %d in buckets, %d %d %d lines", q, n, warn, bad, len(logs), w2, b2)
+		}
+	}
+}
+
+// A scatter of a busy period needs requests from all of it, not the newest.
+func TestSpreadCoversTheWindow(t *testing.T) {
+	s := open(t, nil)
+	b := &store.Batch{}
+	for i := range 2000 {
+		b.Spans = append(b.Spans, span(i+1, 1, 0, "pay", "x", model.KindServer, t0+int64(i)*1_037_000, 5*ms))
+	}
+	if _, err := s.Write(ctx, b); err != nil {
+		t.Fatal(err)
+	}
+	ts, err := s.SearchTraces(ctx, store.TraceQuery{From: t0, To: t0 + 3e9, Limit: 100, Spread: true})
+	if err != nil || len(ts) < 50 || len(ts) > 100 {
+		t.Fatalf("%d traces, %v", len(ts), err)
+	}
+	var early int
+	for _, x := range ts {
+		if x.StartNS < t0+1_037_000_000 {
+			early++
+		}
+	}
+	if early < len(ts)/3 || early > 2*len(ts)/3 {
+		t.Fatalf("%d of %d are from the first half", early, len(ts))
+	}
+	if ts, _ := s.SearchTraces(ctx, store.TraceQuery{From: t0, To: t0 + 5e7, Limit: 100, Spread: true}); len(ts) != 49 {
+		t.Fatalf("a short window is given whole, got %d", len(ts))
+	}
+}

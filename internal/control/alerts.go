@@ -275,3 +275,23 @@ func (d *DB) Prune(beforeNS int64) error {
 	}
 	return err
 }
+
+// AlertTimes returns the times between from and to in which an alert was
+// active, so that they are not taken for normal.
+func (d *DB) AlertTimes(from, to int64) ([][2]int64, error) {
+	as, err := d.Alerts(nil, 200)
+	if err != nil {
+		return nil, err
+	}
+	var out [][2]int64
+	for _, a := range as {
+		end := a.ResolvedNS
+		if end == 0 {
+			end = to
+		}
+		if a.OnsetNS < to && end > from {
+			out = append(out, [2]int64{a.OnsetNS, end})
+		}
+	}
+	return out, nil
+}

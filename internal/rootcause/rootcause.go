@@ -37,6 +37,9 @@ type Request struct {
 	Current  Window `json:"current"`
 	Baseline Window `json:"baseline"`
 	Samples  int    `json:"-"` // traces per window, default 80
+	// Exclude lists times that are not normal, such as those of earlier alerts.
+	// Requests that ran then are kept out of the baseline.
+	Exclude []Window `json:"-"`
 }
 
 // Contribution is the share of one operation, or of one service, in the change.
@@ -94,37 +97,48 @@ func Analyze(ctx context.Context, st store.Store, req Request) (*Result, error) 
 		req.Samples = 80
 	}
 	res := &Result{Request: req}
-	base, err := profiles(ctx, st, req, req.Baseline)
+	base, left, err := profiles(ctx, st, req, req.Baseline, req.Exclude)
 	if err != nil {
 		return nil, err
 	}
-	cur, err := profiles(ctx, st, req, req.Current)
+	cur, _, err := profiles(ctx, st, req, req.Current, nil)
 	if err != nil {
 		return nil, err
 	}
 	rank(res, base, cur)
+	if left {
+		res.Caveats = append(res.Caveats, "Requests from the time of earlier alerts are left out of the baseline.")
+	}
 	return res, nil
 }
 
 // profiles samples requests that finished inside the window. The index is on
-// start time, so the scan begins earlier by the longest request seen.
-func profiles(ctx context.Context, st store.Store, req Request, w Window) ([]*profile, error) {
+// start time, so the scan begins earlier by the longest request seen. Requests
+// that overlap skip are left out, unless too few would remain; the second
+// result says whether any were.
+func profiles(ctx context.Context, st store.Store, req Request, w Window, skip []Window) ([]*profile, bool, error) {
 	slack := int64(30 * time.Second)
 	rs, err := st.Rollups(ctx, store.RollupQuery{Kind: store.RollupEndpoint, K1: req.Service, K2: req.Op, From: w.From, To: w.To})
 	if err != nil {
-		return nil, err
+		return nil, false, err
 	}
 	for _, r := range rs {
 		slack = max(slack, r.MaxNS)
 	}
 	entries, err := st.Entries(ctx, req.Service, req.Op, w.From-slack, w.To, 4*req.Samples)
 	if err != nil {
-		return nil, err
+		return nil, false, err
 	}
 	entries = slices.DeleteFunc(entries, func(e store.EntryRef) bool {
 		end := e.StartNS + e.DurationNS
 		return end < w.From || end >= w.To
 	})
+	left := false
+	if calm := slices.DeleteFunc(slices.Clone(entries), func(e store.EntryRef) bool {
+		return slices.ContainsFunc(skip, func(x Window) bool { return e.StartNS < x.To && e.StartNS+e.DurationNS >= x.From })
+	}); len(calm) >= minTraces {
+		left, entries = len(calm) < len(entries), calm
+	}
 	if n := len(entries); n > req.Samples { // keep an even spread over the window
 		kept := make([]store.EntryRef, 0, req.Samples)
 		for i := range req.Samples {
@@ -139,13 +153,13 @@ func profiles(ctx context.Context, st store.Store, req Request, w Window) ([]*pr
 			continue // expired between the two reads
 		}
 		if err != nil {
-			return nil, err
+			return nil, false, err
 		}
 		if p := profileOf(spans, e); p != nil {
 			out = append(out, p)
 		}
 	}
-	return out, nil
+	return out, left, nil
 }
 
 func profileOf(spans []*model.Span, e store.EntryRef) *profile {

@@ -1,76 +1,64 @@
 'use client'
 
-import { useState } from 'react'
-import { TimeChart, type Series } from '@/components/charts'
-import { Empty, Load, Panel } from '@/components/ui'
-import { query, useApi, useLive } from '@/lib/api'
-import { useServiceColor } from '@/lib/colors'
-import { bytes, pct, unit } from '@/lib/format'
+import Link from 'next/link'
+import { TimeChart } from '@/components/charts'
+import { Code, Empty, Head, Load, Panel, Service, Table } from '@/components/ui'
+import { query, useApi } from '@/lib/api'
+import { bytes, pct } from '@/lib/format'
+import { useTime } from '@/lib/time'
 import type { MetricSeries, Range } from '@/lib/types'
 
 type Hosts = Range & { system_cpu: MetricSeries[]; system_memory: MetricSeries[]; process_cpu: MetricSeries[]; process_memory: MetricSeries[] }
-type Metric = { name: string; unit: string; type: string; series: number; services: string[] }
-
-const line = (s: MetricSeries, name: string, color: string): Series => ({ name, color, points: (s.points ?? []).map((p) => ({ t: p.t, v: p.avg })) })
+const line = (s: MetricSeries, name: string, color: string, area = false) => ({ name, color, area, points: (s.points ?? []).map((p) => ({ t: p.t, v: p.avg })) })
+const last = (s?: MetricSeries) => s?.points?.at(-1)?.avg ?? 0
+const pid = (s: MetricSeries) => String(s.attrs?.['process.pid'] ?? '')
 
 export default function Page() {
-  const { range } = useLive()
-  const color = useServiceColor()
-  const r = useApi<Hosts>(`hosts?range=${range}`)
+  const { q } = useTime()
+  const r = useApi<Hosts>(`hosts${query(q)}`)
   return (
     <div className="stack">
-      <h1>Infrastructure</h1>
+      <Head title="Infrastructure" lead="The machines, and the processes of your services on them." />
       <Load of={r} height={420}>
         {(d) => {
           const hosts = [...new Set([...d.system_cpu, ...d.system_memory].map((s) => s.host))].sort()
-          const fold = (list: MetricSeries[]) => list.slice(0, 8).map((s) => line(s, s.service + (list.filter((x) => x.service === s.service).length > 1 ? ` (${s.host} ${s.attrs?.['process.pid'] ?? ''})` : ''), color(s.service)))
+          const procs = d.process_cpu.map((c) => ({ c, m: d.process_memory.find((m) => m.service === c.service && m.host === c.host && pid(m) === pid(c)) }))
           return (
             <div className="stack">
-              {!hosts.length && <div className="panel"><Empty title="No machine has reported yet"><p>The server reports its own machine. Run <code>traceflow agent</code> on others.</p></Empty></div>}
-              {hosts.map((h) => (
-                <Panel key={h} title={h || 'unnamed host'}>
-                  <div className="grid2">
-                    <TimeChart title="CPU, all cores" range={d} max={1} format={(v) => pct(v, 0)} series={d.system_cpu.filter((s) => s.host === h).slice(0, 1).map((s) => ({ ...line(s, 'CPU', 'var(--s1)'), area: true }))} />
-                    <TimeChart title="Memory in use" range={d} max={1} format={(v) => pct(v, 0)} series={d.system_memory.filter((s) => s.host === h).slice(0, 1).map((s) => ({ ...line(s, 'memory', 'var(--s1)'), area: true }))} />
-                  </div>
-                </Panel>
-              ))}
-              {d.process_cpu.length > 0 && (
-                <Panel title="Processes" hint={d.process_cpu.length > 8 ? `The first 8 of ${d.process_cpu.length} processes.` : undefined}>
-                  <div className="grid2">
-                    <TimeChart title="CPU, share of the machine" range={d} format={(v) => pct(v)} series={fold(d.process_cpu)} />
-                    <TimeChart title="Resident memory" range={d} binary format={bytes} series={fold(d.process_memory)} />
-                  </div>
+              {!hosts.length && <Empty title="No machine has reported in this period"><p>The server reports its own machine. On others, run the agent:</p><Code text="traceflow agent" /></Empty>}
+              {hosts.map((h) => {
+                const cpu = d.system_cpu.find((s) => s.host === h), mem = d.system_memory.find((s) => s.host === h)
+                return (
+                  <Panel key={h} title={h || 'unnamed host'}>
+                    <div className="host">
+                      <div className="gauges"><Gauge name="CPU" v={last(cpu)} /><Gauge name="Memory" v={last(mem)} /></div>
+                      {cpu && <TimeChart title="CPU, all cores" range={d} max={1} format={(v) => pct(v, 0)} series={[line(cpu, 'CPU', 'var(--q-2)', true)]} />}
+                      {mem && <TimeChart title="Memory in use" range={d} max={1} format={(v) => pct(v, 0)} series={[line(mem, 'memory', 'var(--q-2)', true)]} />}
+                    </div>
+                  </Panel>
+                )
+              })}
+              {procs.length > 0 && (
+                <Panel title="Processes" hint="CPU is a share of the whole machine.">
+                  <Table caption="Processes" file="processes" rows={procs} id={(p) => p.c.service + p.c.host + pid(p.c)} initial="mem" columns={[
+                    { key: 's', label: 'Service', sort: (p) => p.c.service, cell: (p) => <Service name={p.c.service} /> },
+                    { key: 'h', label: 'Host', hide: 'm', sort: (p) => p.c.host, cell: (p) => p.c.host },
+                    { key: 'p', label: 'Process', num: true, hide: 's', cell: (p) => pid(p.c) || '-' },
+                    { key: 'cpu', label: 'CPU', num: true, sort: (p) => last(p.c), cell: (p) => pct(last(p.c)) },
+                    { key: 'mem', label: 'Memory', num: true, sort: (p) => last(p.m), cell: (p) => bytes(last(p.m)) },
+                    { key: 'x', label: '', num: true, hide: 's', cell: (p) => <Link href={`/services/${query({ name: p.c.service, tab: 'process' })}`}>Over time</Link> },
+                  ]} />
                 </Panel>
               )}
             </div>
           )
         }}
       </Load>
-      <Explorer />
     </div>
   )
 }
 
-function Explorer() {
-  const { range } = useLive()
-  const color = useServiceColor()
-  const names = useApi<{ metrics: Metric[] }>('metrics')
-  const [name, setName] = useState('')
-  const chosen = names.data?.metrics.find((m) => m.name === name) ?? names.data?.metrics[0]
-  const r = useApi<Range & { series: MetricSeries[] }>(chosen ? `metrics/query${query({ range, name: chosen.name })}` : null)
-  if (!chosen) return null
-  return (
-    <Panel title="Any metric" actions={<select className="inline-select" aria-label="Metric" value={chosen.name} onChange={(e) => setName(e.target.value)}>{names.data!.metrics.map((m) => <option key={m.name}>{m.name}</option>)}</select>}>
-      <Load of={r}>
-        {(d) => d.series.length ? (
-          <>
-            <TimeChart title={`${chosen.name}, ${chosen.type}`} range={d} format={(v) => unit(v, chosen.type === 'sum' ? '' : chosen.unit)} binary={chosen.unit === 'By'}
-              series={d.series.slice(0, 8).map((s) => ({ name: [s.service, ...Object.values(s.attrs ?? {}).map(String)].join(' '), color: color(s.service), points: (s.points ?? []).map((p) => ({ t: p.t, v: s.type === 'sum' ? p.sum : p.p95 || p.avg })) }))} />
-            <p className="muted">{chosen.type === 'sum' ? 'Increase per point.' : chosen.type === 'histogram' ? 'p95 per point, estimated from histogram buckets.' : 'Mean per point.'}{d.series.length > 8 && ` The first 8 of ${d.series.length} series.`}</p>
-          </>
-        ) : <Empty title="No values in this period" />}
-      </Load>
-    </Panel>
-  )
+/** Twenty steps, each 5% of the machine. */
+function Gauge({ name, v }: { name: string; v: number }) {
+  return <div className="gauge" data-high={v >= 0.9 || undefined}><span>{name}</span><b className="num">{pct(v, 0)}</b><div aria-hidden="true">{Array.from({ length: 20 }, (_, i) => <i key={i} data-on={v * 20 > i || undefined} />)}</div></div>
 }
