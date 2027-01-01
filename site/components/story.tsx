@@ -8,6 +8,7 @@ import { waitingFor } from '@/lib/trace'
 import type { Label, Scene } from '~/scene/scene'
 import type { Recorded } from '~/scene/world'
 import { BASE } from './repo'
+import { webgl } from '@/lib/solid/able'
 
 const LAST = 8
 const LABELS = 34
@@ -60,7 +61,7 @@ export function Story({ slow, normal, fact }: { slow: Recorded; normal: Recorded
     }
     const start = async () => {
       try {
-        if (!document.createElement('canvas').getContext('webgl2')) throw new Error('no WebGL')
+        if (!webgl()) throw new Error('no graphics card')
         const { createScene } = await import('~/scene/scene')
         if (gone) return
         const made = await createScene(cv, slow, normal, { still: calm, small: innerWidth < 760, dur, onReady: () => setMode('live'), onFrame: write })

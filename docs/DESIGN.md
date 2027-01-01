@@ -52,7 +52,7 @@ Defined in `web/styles/tokens.css`. The site imports that file.
 
 **Below it, three more things to touch or watch.** The same checkout lies as 24 bars on a stepped bench, and one of them can be pulled longer. The incident is a field of 1,845 needles, one for each checkout and as high as it took, so the slowdown rises like a wall. The picture of the dashboard falls into place in rows, each a little later than the one above, like the spans of a request.
 
-The scenes load after the text, pause when hidden, and lower their resolution if frames take too long. Without WebGL a flat picture or a chart takes their place. With reduced motion they stand still. There are no model files.
+The scenes load after the text, pause when hidden, and lower their resolution if frames take too long. Without WebGL or without a graphics card a flat picture or a chart takes their place. With reduced motion they stand still. There are no model files.
 
 ## Dashboard
 
